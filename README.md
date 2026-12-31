@@ -22,8 +22,9 @@
 > **Status:** v1.0 — text chat with on-device GGUF models. Runs on real arm64
 > devices; there is no x86_64/emulator build.
 
-**Contents:** [Features](#features) · [Building](#building) ·
-[Architecture](#architecture) · [Limitations / roadmap](#limitations--roadmap) ·
+**Contents:** [Features](#features) · [Models](#models) ·
+[Using EdgeMind](#using-edgemind) · [Building](#building) ·
+[Under the hood](#under-the-hood) · [Limitations / roadmap](#limitations--roadmap) ·
 [Branding](#branding) · [License](#license)
 
 ## Features
@@ -47,6 +48,61 @@
 - **Settings** — system prompt, temperature/top-P/top-K/repeat penalty,
   max tokens, context size (default 4096), inference threads, theme
   (system/light/dark + dynamic color).
+- **Fully on-device** — after downloading a model, chatting needs no
+  network, account, or server: inference runs on your phone's CPU, and
+  chats, attachments, and models never leave the device.
+- **Resumable model downloads** — interrupted downloads continue where
+  they left off; the last used model reloads automatically when you
+  reopen the app.
+
+## Models
+
+EdgeMind runs open-weight GGUF models quantized to Q4_K_M (roughly
+4-bit weights — about a quarter of the original size, with most of the
+quality retained). The in-app catalog offers:
+
+| Model | Parameters | Download size | Best for |
+|---|---|---|---|
+| Llama 3.2 1B Instruct | 1.2B | ~0.8 GB | Quick try-out; any modern phone |
+| Qwen2.5 1.5B Instruct | 1.5B | ~1.1 GB | Recommended starting point; strong multilingual chat |
+| SmolLM2 1.7B Instruct | 1.7B | ~1.1 GB | On-device-focused everyday chat |
+| Qwen2.5 3B Instruct | 3.1B | ~2.1 GB | Best quality; needs roughly 4 GB free RAM (8 GB+ devices recommended) |
+
+You can also import any `.gguf` model from your device storage instead
+of downloading. Loading a model reserves its weights plus a KV cache
+for the conversation context in RAM, which is why larger models need
+more free memory — if a model fails to load, unload it, close other
+apps, or pick a smaller one.
+
+## Using EdgeMind
+
+1. **Get a model** — open the **Models** tab and download one from the
+   catalog (Wi-Fi recommended for the larger ones), or tap
+   *Import .gguf from device* to use a file you already have.
+2. **Load it** — tap *Load* on the model. The model pill at the top of
+   the chat always shows what is loaded; tapping it jumps back to Models.
+3. **Chat** — type your message and send. Replies stream in token by
+   token and render as formatted Markdown (headings, lists, tables,
+   code blocks). Scroll up freely while a reply is generating — the view
+   only follows along while you're at the bottom. Use the stop button
+   to cut a reply short, *Regenerate* to redo the last one, and the
+   copy button on any reply to grab its text. Past chats stay in
+   history (history icon, top-left).
+4. **Attach files** — the paperclip in the input bar attaches up to
+   5 files (25 MB each) to your next message: text and code files are
+   read into the conversation so you can ask about them, images show
+   as previews in the chat, and other files (including PDFs) open in
+   their usual apps.
+5. **Tune it** — in **Settings**, set a system prompt (the assistant's
+   standing instructions), adjust creativity (temperature/top-P/top-K),
+   reply length, context size (longer memory vs. more RAM), and CPU
+   threads (more threads = faster replies, more battery/heat). Context
+   and thread changes apply the next time you load a model.
+
+Speed is shown after each reply (tok/s) and depends on your phone's
+chip, the model size, and the thread setting — smaller models on more
+threads respond fastest. Everything keeps working in airplane mode
+once a model is downloaded.
 
 ## Building
 
@@ -119,7 +175,7 @@ To sign release-workflow APKs, configure these repository secrets
 ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 ```
 
-## Architecture
+## Under the hood
 
 Single `:app` module, layered packages under `com.lwwzh.edgemind`:
 
