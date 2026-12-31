@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="EdgeMind" src="branding/EdgeMind_Primary_Logo_Reversed.png" width="380">
+  <img alt="EdgeMind" src="branding/EdgeMind_Primary_Brand_Reversed.png" width="380">
 </div>
 
 <h1 align="center">EdgeMind</h1>
