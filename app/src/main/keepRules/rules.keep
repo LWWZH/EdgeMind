@@ -4,6 +4,14 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
+# AGP 9 repackages classes into one package by default. That moved a
+# kotlin.text facade class (superclass in kotlin.text, package-private)
+# to the root package, causing IllegalAccessError at startup in OkHttp.
+-dontrepackage
+
+# JNI exported symbols embed this class/method names; they must survive R8.
+-keep class com.lwwzh.edgemind.core.inference.JniLlamaEngine { *; }
+
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface
 # class:

@@ -38,6 +38,12 @@ navigation-compose**).
   against this toolchain.
 - Gradle daemon JVM 25 (`gradle/gradle-daemon-jvm.properties`); app bytecode
   target is Java 17.
+- **Release startup crash (R8 repackaging):** `app/src/main/keepRules/rules.keep`
+  must keep `-dontrepackage`. AGP 9's default repackaging moved a `kotlin.text`
+  facade subclass to the root package while its package-private superclass
+  stayed in `kotlin.text` → `IllegalAccessError` via OkHttp at
+  `EdgeMindApplication.onCreate` (release-only; debug fine). Also keeps
+  `JniLlamaEngine` unobfuscated (JNI names are load-bearing, above).
 
 ## Native / llama.cpp
 
