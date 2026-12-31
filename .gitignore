@@ -1,0 +1,20 @@
+# Android / Gradle
+*.iml
+.gradle/
+local.properties
+/build
+/captures
+.externalNativeBuild/
+.cxx/
+app/build/
+app/release/
+
+# IDE / tooling
+/.idea/
+/.agents/
+.DS_Store
+
+# Signing secrets (never commit) - see README "Release signing"
+keystore.properties
+*.jks
+*.keystore

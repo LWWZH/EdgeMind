@@ -1,0 +1,112 @@
+package com.lwwzh.edgemind
+
+import com.lwwzh.edgemind.core.model.AttachmentKind
+import com.lwwzh.edgemind.core.model.AttachmentRef
+import com.lwwzh.edgemind.core.model.ChatMessage
+import com.lwwzh.edgemind.core.model.Role
+import com.lwwzh.edgemind.ui.chat.ChatViewModel
+import com.lwwzh.edgemind.ui.formatBytes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatViewModelTest {
+
+    private fun message(role: Role, content: String, ts: Long = 0L) =
+        ChatMessage(role = role, content = content, timestampMillis = ts)
+
+    private fun attachment(
+        id: String,
+        kind: AttachmentKind,
+        extractedText: String? = null,
+        fileName: String = "$id.txt",
+    ) = AttachmentRef(
+        id = id,
+        fileName = fileName,
+        mimeType = if (kind == AttachmentKind.IMAGE) "image/png" else "text/plain",
+        kind = kind,
+        path = "/tmp/$id",
+        sizeBytes = 1024,
+        extractedText = extractedText,
+    )
+
+    @Test
+    fun trim_keepsNewestMessagesWithinBudget() {
+        val messages = listOf(
+            message(Role.USER, "a".repeat(400), ts = 1),       // ~100 tokens
+            message(Role.ASSISTANT, "b".repeat(400), ts = 2),  // ~100 tokens
+            message(Role.USER, "c".repeat(400), ts = 3),       // ~100 tokens
+        )
+        val trimmed = ChatViewModel.trimHistoryToTokenBudget(messages, budgetTokens = 150)
+        assertEquals(1, trimmed.size)
+        assertEquals(messages[2], trimmed[0])
+    }
+
+    @Test
+    fun trim_alwaysKeepsMostRecentMessage() {
+        val messages = listOf(
+            message(Role.USER, "x".repeat(40_000), ts = 1),
+            message(Role.USER, "latest", ts = 2),
+        )
+        val trimmed = ChatViewModel.trimHistoryToTokenBudget(messages, budgetTokens = 16)
+        assertEquals(listOf(messages[1]), trimmed)
+    }
+
+    @Test
+    fun attachment_textIsInlinedIntoPromptCopy() {
+        val original = message(
+            Role.USER,
+            "Summarize this",
+            ts = 1,
+        ).copy(attachments = listOf(attachment("t1", AttachmentKind.TEXT, extractedText = "hello file content")))
+        val prompted = ChatViewModel.withAttachmentsForPrompt(listOf(original))
+
+        assertEquals(1, prompted.size)
+        assertTrue(prompted[0].content.startsWith("Summarize this"))
+        assertTrue(prompted[0].content.contains("hello file content"))
+        assertTrue(prompted[0].content.contains("--- Attached text file: t1.txt ---"))
+        // Stored message is untouched (only references).
+        assertEquals("Summarize this", original.content)
+    }
+
+    @Test
+    fun attachment_imageIsReferencedByNameOnly() {
+        val original = message(Role.USER, "", ts = 1).copy(
+            attachments = listOf(
+                attachment("i1", AttachmentKind.IMAGE, fileName = "photo.png")
+            )
+        )
+        val prompted = ChatViewModel.withAttachmentsForPrompt(listOf(original))
+
+        assertTrue(prompted[0].content.contains("[Image attachment: photo.png"))
+        assertTrue(prompted[0].content.contains("not visible to the current text model"))
+    }
+
+    @Test
+    fun attachment_budgetIsAllocatedNewestFirst() {
+        val oldestText = "OLDEST_HEAD" + "o".repeat(10_000) + "OLDEST_TAIL"
+        val newestText = "NEWEST_HEAD" + "n".repeat(10_000) + "NEWEST_TAIL"
+        val messages = listOf(
+            message(Role.USER, "old", ts = 1).copy(
+                attachments = listOf(attachment("old", AttachmentKind.TEXT, extractedText = oldestText))
+            ),
+            message(Role.USER, "new", ts = 2).copy(
+                attachments = listOf(attachment("new", AttachmentKind.TEXT, extractedText = newestText))
+            ),
+        )
+        val prompted = ChatViewModel.withAttachmentsForPrompt(messages)
+
+        // Newest attachment fits fully; oldest is truncated to the remaining budget.
+        assertTrue(prompted[1].content.contains("NEWEST_TAIL"))
+        assertFalse(prompted[0].content.contains("OLDEST_TAIL"))
+        assertTrue(prompted[0].content.contains("[... attachment truncated ...]"))
+    }
+
+    @Test
+    fun formatBytes_scalesUnits() {
+        assertEquals("512 B", formatBytes(512))
+        assertEquals("1.5 KiB", formatBytes(1536))
+        assertEquals("1.0 MiB", formatBytes(1024 * 1024))
+    }
+}
