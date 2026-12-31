@@ -89,7 +89,7 @@ jobs:
             exit 1
           fi
           {
-            printf '## EdgeMind %s\n\n' "$TAG"
+            printf '## %s\n\n' "$TAG"
             cat "$RUNNER_TEMP/changelog-section.md"
             printf '\n### Install\n\n'
             printf 'Download the APK below and install it (allow installs from your browser/files app, or use `adb install`), then open EdgeMind, go to the **Models** tab, and download or import a GGUF model to start chatting fully on-device.\n\n'
@@ -131,6 +131,6 @@ jobs:
           esac
           gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" \
-            --title "EdgeMind $TAG" \
+            --title "$TAG" \
             $PRERELEASE_FLAG \
             --notes-file "$RUNNER_TEMP/release-notes.md"
