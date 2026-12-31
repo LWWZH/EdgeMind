@@ -1,5 +1,9 @@
 # EdgeMind
 
+[![CI](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg)](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Android arm64](https://img.shields.io/badge/Android-arm64--v8a%20only-brightgreen)
+
 An AI workstation that runs entirely on your Android phone. The first engine is a
 local LLM powered by [llama.cpp](https://github.com/ggml-org/llama.cpp) (pinned as
 a git submodule); audio.cpp and stable-diffusion.cpp engines are planned as
@@ -41,7 +45,7 @@ Requirements:
 - A physical **arm64-v8a** Android device (minSdk 26) to run the app.
 
 ```bash
-git clone --recurse-submodules https://github.com/<you>/EdgeMind.git
+git clone --recurse-submodules https://github.com/LWWZH/EdgeMind.git
 cd EdgeMind
 ./gradlew assembleDebug     # or open in Android Studio and Run
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -127,7 +131,7 @@ mark only (`branding/*_Logo_*.png`).
 
 ## License
 
-No license file is included yet — add one before distributing. llama.cpp is
-MIT-licensed (see `third_party/llama.cpp/LICENSE`). Downloaded models keep
-their own licenses (Llama 3.2 Community License, Apache-2.0 for
-Qwen2.5/SmolLM2).
+EdgeMind's own code is MIT-licensed (see [`LICENSE`](LICENSE), copyright
+LWWZH). llama.cpp is also MIT-licensed (see
+`third_party/llama.cpp/LICENSE`). Downloaded models keep their own licenses
+(Llama 3.2 Community License, Apache-2.0 for Qwen2.5/SmolLM2).
