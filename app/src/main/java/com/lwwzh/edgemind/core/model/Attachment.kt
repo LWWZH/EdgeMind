@@ -2,6 +2,8 @@ package com.lwwzh.edgemind.core.model
 
 enum class AttachmentKind(val wire: String) {
     IMAGE("image"),
+    VIDEO("video"),
+    AUDIO("audio"),
     TEXT("text"),
     FILE("file");
 

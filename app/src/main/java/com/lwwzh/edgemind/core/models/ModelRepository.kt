@@ -39,6 +39,10 @@ data class CatalogModel(
     val url: String,
     /** Advertised size in bytes (from the repository listing); informational only. */
     val sizeBytes: Long,
+    /** Vision/audio projector (mmproj) companion file, when the model supports media input. */
+    val mmprojFileName: String? = null,
+    val mmprojUrl: String? = null,
+    val mmprojSizeBytes: Long = 0L,
 )
 
 sealed interface DownloadState {
@@ -79,33 +83,64 @@ class ModelRepository(context: Context) {
     val downloads: StateFlow<Map<String, DownloadState>> = _downloads.asStateFlow()
 
     fun refreshLocalModels() {
-        val files = modelsDir.listFiles { f -> f.isFile && f.name.endsWith(".gguf", ignoreCase = true) }
-            ?.sortedByDescending { it.lastModified() }
-            ?: emptyList()
+        val files = modelsDir.listFiles { f ->
+            f.isFile && f.name.endsWith(".gguf", ignoreCase = true) &&
+                !f.name.contains("mmproj", ignoreCase = true)
+        }?.sortedByDescending { it.lastModified() } ?: emptyList()
         _localModels.value = files.map { LocalModel(name = it.name, file = it, sizeBytes = it.length()) }
     }
 
     fun isDownloaded(catalog: CatalogModel): Boolean =
         File(modelsDir, catalog.fileName).isFile
 
-    fun download(catalog: CatalogModel) {
-        if (jobs[catalog.id]?.isActive == true) return
-        _downloads.update { it + (catalog.id to DownloadState.Idle) }
+    fun isProjectorDownloaded(catalog: CatalogModel): Boolean =
+        projectorFile(catalog) != null
+
+    fun projectorFile(catalog: CatalogModel): File? =
+        catalog.mmprojFileName
+            ?.let { File(modelsDir, it) }
+            ?.takeIf { it.isFile }
+
+    /** Projector paired with a catalog model file name, if downloaded. */
+    fun projectorForFileName(fileName: String): File? =
+        CATALOG.firstOrNull { it.fileName == fileName }?.let { projectorFile(it) }
+
+    fun projectorForPath(modelPath: String): File? =
+        projectorForFileName(File(modelPath).name)
+
+    fun deleteProjectorFor(model: LocalModel) {
+        val catalog = CATALOG.firstOrNull { it.fileName == model.name } ?: return
+        runCatching { projectorFile(catalog)?.delete() }
+    }
+
+    fun download(catalog: CatalogModel) = startDownload(catalog.id, catalog.fileName, catalog.url)
+
+    fun downloadProjector(catalog: CatalogModel) {
+        val fileName = catalog.mmprojFileName ?: return
+        val url = catalog.mmprojUrl ?: return
+        startDownload(projectorKey(catalog.id), fileName, url)
+    }
+
+    fun projectorKey(catalogId: String): String = "$catalogId:mmproj"
+
+    private fun startDownload(key: String, fileName: String, url: String) {
+        if (jobs[key]?.isActive == true) return
+        _downloads.update { it + (key to DownloadState.Idle) }
         val job = scope.launch {
             try {
-                downloadInternal(catalog)
-                _downloads.update { it + (catalog.id to DownloadState.Idle) }
+                downloadInternal(key, fileName, url)
+                _downloads.update { it + (key to DownloadState.Idle) }
                 refreshLocalModels()
             } catch (e: CancellationException) {
-                _downloads.update { it + (catalog.id to DownloadState.Idle) }
+                _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (catalog.id to DownloadState.Failed(e.message ?: "Download failed")) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
             } finally {
-                jobs.remove(catalog.id)
+                jobs.remove(key)
             }
         }
-        jobs[catalog.id] = job
+        jobs[key] = job
     }
 
     fun cancelDownload(catalogId: String) {
@@ -113,12 +148,12 @@ class ModelRepository(context: Context) {
         jobs.remove(catalogId)
     }
 
-    private fun downloadInternal(catalog: CatalogModel) {
-        val target = File(modelsDir, catalog.fileName)
-        val part = File(modelsDir, catalog.fileName + ".part")
+    private fun downloadInternal(key: String, fileName: String, url: String) {
+        val target = File(modelsDir, fileName)
+        val part = File(modelsDir, fileName + ".part")
         val resumeFrom = if (part.isFile) part.length() else 0L
 
-        val requestBuilder = Request.Builder().url(catalog.url).header("User-Agent", "EdgeMind/1.0")
+        val requestBuilder = Request.Builder().url(url).header("User-Agent", "EdgeMind/1.0")
         if (resumeFrom > 0) {
             requestBuilder.header("Range", "bytes=$resumeFrom-")
         }
@@ -129,19 +164,19 @@ class ModelRepository(context: Context) {
             response.close()
             if (resumeFrom > 0) {
                 part.delete()
-                downloadInternal(catalog)
+                downloadInternal(key, fileName, url)
                 return
             }
-            throw IOException("HTTP ${response.code} while downloading ${catalog.fileName}")
+            throw IOException("HTTP ${response.code} while downloading $fileName")
         }
         val body = response.body ?: run {
             response.close()
-            throw IOException("Empty response while downloading ${catalog.fileName}")
+            throw IOException("Empty response while downloading $fileName")
         }
         val append = response.code == 206 && resumeFrom > 0
         val total = resumeFrom + body.contentLength().coerceAtLeast(0L)
         var downloaded = if (append) resumeFrom else 0L
-        _downloads.update { it + (catalog.id to DownloadState.Running(downloaded, total)) }
+        _downloads.update { it + (key to DownloadState.Running(downloaded, total)) }
 
         body.byteStream().use { input ->
             part.parentFile?.mkdirs()
@@ -153,7 +188,7 @@ class ModelRepository(context: Context) {
                     output.write(buffer, 0, read)
                     downloaded += read
                     _downloads.update { state ->
-                        state + (catalog.id to DownloadState.Running(downloaded, total))
+                        state + (key to DownloadState.Running(downloaded, total))
                     }
                 }
                 output.flush()
@@ -224,6 +259,9 @@ class ModelRepository(context: Context) {
                 fileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
                 sizeBytes = 532_517_120L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 204_987_232L,
             ),
             CatalogModel(
                 id = "qwen3.5-2b",
@@ -234,6 +272,9 @@ class ModelRepository(context: Context) {
                 fileName = "Qwen3.5-2B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
                 sizeBytes = 1_280_835_840L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 668_227_264L,
             ),
             CatalogModel(
                 id = "qwen3.5-4b",
@@ -244,6 +285,9 @@ class ModelRepository(context: Context) {
                 fileName = "Qwen3.5-4B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
                 sizeBytes = 2_740_937_888L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 672_423_616L,
             ),
             CatalogModel(
                 id = "qwen3.5-9b",
@@ -254,6 +298,9 @@ class ModelRepository(context: Context) {
                 fileName = "Qwen3.5-9B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
                 sizeBytes = 5_680_522_464L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 918_166_080L,
             ),
             // ---- Gemma 4 (Unsloth) ----
             CatalogModel(
@@ -265,6 +312,9 @@ class ModelRepository(context: Context) {
                 fileName = "gemma-4-E2B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
                 sizeBytes = 3_106_738_272L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 985_654_080L,
             ),
             CatalogModel(
                 id = "gemma4-e4b",
@@ -275,6 +325,9 @@ class ModelRepository(context: Context) {
                 fileName = "gemma-4-E4B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
                 sizeBytes = 4_977_171_584L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 990_372_672L,
             ),
             CatalogModel(
                 id = "gemma4-12b",
@@ -285,6 +338,9 @@ class ModelRepository(context: Context) {
                 fileName = "gemma-4-12b-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/main/gemma-4-12b-it-Q4_K_M.gguf",
                 sizeBytes = 7_121_861_440L,
+                mmprojFileName = "mmproj-F16.gguf",
+                mmprojUrl = "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/main/mmproj-F16.gguf",
+                mmprojSizeBytes = 175_115_840L,
             ),
             // ---- MiniCPM5 (official OpenBMB; no Unsloth GGUFs) ----
             CatalogModel(
@@ -348,6 +404,9 @@ class ModelRepository(context: Context) {
                 fileName = "Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
                 url = "https://huggingface.co/leafspark/Llama-3.2-11B-Vision-Instruct-GGUF/resolve/main/Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
                 sizeBytes = 5_963_057_216L,
+                mmprojFileName = "Llama-3.2-11B-Vision-Instruct-mmproj.f16.gguf",
+                mmprojUrl = "https://huggingface.co/leafspark/Llama-3.2-11B-Vision-Instruct-GGUF/resolve/main/Llama-3.2-11B-Vision-Instruct-mmproj.f16.gguf",
+                mmprojSizeBytes = 1_938_763_584L,
             ),
         )
     }

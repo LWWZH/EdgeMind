@@ -38,8 +38,8 @@
 - **Attachments** — attach up to 5 files (25 MB each) per message:
   - text-like files (`.txt`, `.md`, `.json`, code, …) are extracted and
     injected into the prompt (8k chars/file, 16k total per prompt);
-  - images are previewed in the conversation (the current text-only model
-    cannot analyze them yet — see Limitations);
+  - images, video, and audio are understood directly by multimodal
+    models when their vision projector is downloaded (see Models);
   - other files (incl. PDF) appear as chips that open in external apps.
 - **Models** — download curated GGUF models from five families (Qwen3.5,
   Gemma 4, MiniCPM5, SmolLM3, Llama 3.2 — 0.8B to 12B, all Q4_K_M) with
@@ -101,6 +101,12 @@ conversions:
 | 3B Instruct | ~2.0 GB | ~6 GB free RAM |
 | 11B Vision Instruct | ~6.0 GB | Vision model run in text mode; 12 GB+ RAM |
 
+Multimodal models (Qwen3.5, Gemma 4, Llama 3.2 11B) can additionally
+download a **vision projector** (~0.2–1.9 GB, from the model's card in
+the app). With the projector loaded, the model can see attached images
+and sampled video frames, and hear audio where the model supports it.
+Without the projector they simply run as text-only models.
+
 You can also import any `.gguf` model from your device storage instead
 of downloading. Loading a model reserves its weights plus a KV cache
 for the conversation context in RAM, which is why larger models need
@@ -123,9 +129,10 @@ apps, or pick a smaller one.
    history (history icon, top-left).
 4. **Attach files** — the paperclip in the input bar attaches up to
    5 files (25 MB each) to your next message: text and code files are
-   read into the conversation so you can ask about them, images show
-   as previews in the chat, and other files (including PDFs) open in
-   their usual apps.
+   read into the conversation so you can ask about them; images,
+   sampled video frames, and audio are understood by multimodal models
+   with their projector downloaded; other files (including PDFs) open
+   in their usual apps.
 5. **Tune it** — in **Settings**, set a system prompt (the assistant's
    standing instructions), adjust creativity (temperature/top-P/top-K),
    reply length, context size (longer memory vs. more RAM), and CPU
@@ -235,9 +242,12 @@ Design notes:
 
 ## Limitations / roadmap
 
-- Text models only: image attachments are displayed but not understood by
-  the model (vision via llama.cpp mtmd + projector files is a planned
-  follow-up); PDFs are stored/openable but not text-extracted.
+- Multimodal input needs both a supporting model *and* its downloaded
+  projector; text-only models (MiniCPM5, SmolLM3, Llama 3.2 1B/3B) and
+  models without the projector receive a textual note instead. Video is
+  sampled as a limited number of frames rather than continuous motion,
+  and audio input depends on model support. PDFs are stored/openable
+  but not text-extracted.
 - No x86_64 build — emulators are unsupported for now.
 - CPU inference only; Vulkan/OpenCL acceleration and other ggml CPU
   dispatch variants are future experiments.

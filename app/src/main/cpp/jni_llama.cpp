@@ -11,6 +11,8 @@
 #include "common.h"
 #include "llama.h"
 #include "logging.h"
+#include "mtmd-helper.h"
+#include "mtmd.h"
 #include "sampling.h"
 
 // Thin JNI wrapper around llama.cpp.
@@ -24,6 +26,7 @@
 
 static llama_model *g_model = nullptr;
 static llama_context *g_context = nullptr;
+static mtmd_context *g_mtmd = nullptr;  // vision/audio projector, if loaded
 static common_chat_templates_ptr g_chat_templates;
 static common_sampler *g_sampler = nullptr;
 static common_batch g_batch;
@@ -41,6 +44,10 @@ static void free_resources() {
     }
     g_chat_templates.reset();
     g_batch = common_batch();
+    if (g_mtmd) {
+        mtmd_free(g_mtmd);
+        g_mtmd = nullptr;
+    }
     if (g_context) {
         llama_free(g_context);
         g_context = nullptr;
@@ -107,7 +114,7 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeInit(JNIEnv *env, jo
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeLoad(
-        JNIEnv *env, jobject thiz, jstring j_model_path, jint n_ctx, jint n_threads) {
+        JNIEnv *env, jobject thiz, jstring j_model_path, jint n_ctx, jint n_threads, jstring j_projector_path) {
     (void) thiz;
     free_resources();
 
@@ -148,6 +155,30 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeLoad(
     }
 
     g_chat_templates = common_chat_templates_init(g_model, "");
+
+    if (j_projector_path) {
+        const char *projector_path = env->GetStringUTFChars(j_projector_path, nullptr);
+        if (projector_path && projector_path[0] != '\0') {
+            mtmd_context_params mtmd_params = mtmd_context_params_default();
+            mtmd_params.use_gpu = false;
+            mtmd_params.n_threads = ctx_params.n_threads;
+            g_mtmd = mtmd_init_from_file(projector_path, g_model, mtmd_params);
+            if (!g_mtmd) {
+                LOGe("mtmd_init_from_file failed for %s", projector_path);
+                env->ReleaseStringUTFChars(j_projector_path, projector_path);
+                free_resources();
+                return 3;
+            }
+            LOGi("Vision/audio projector ready (vision=%d, audio=%d, audio_rate=%d)",
+                 mtmd_support_vision(g_mtmd) ? 1 : 0,
+                 mtmd_support_audio(g_mtmd) ? 1 : 0,
+                 mtmd_get_audio_sample_rate(g_mtmd));
+        }
+        if (projector_path) {
+            env->ReleaseStringUTFChars(j_projector_path, projector_path);
+        }
+    }
+
     g_batch = common_batch(g_context);
     LOGi("Model ready (n_ctx=%u)", static_cast<unsigned>(llama_n_ctx(g_context)));
     return 0;
@@ -179,6 +210,14 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeModelInfo(JNIEnv *en
     out += has_template ? "1" : "0";
     out += '\x1f';
     out += std::to_string(g_context ? llama_n_ctx(g_context) : 0);
+    out += '\x1f';
+    out += g_mtmd ? "1" : "0";
+    out += '\x1f';
+    out += (g_mtmd && mtmd_support_vision(g_mtmd)) ? "1" : "0";
+    out += '\x1f';
+    out += (g_mtmd && mtmd_support_audio(g_mtmd)) ? "1" : "0";
+    out += '\x1f';
+    out += std::to_string(g_mtmd ? mtmd_get_audio_sample_rate(g_mtmd) : -1);
     return env->NewStringUTF(out.c_str());
 }
 
@@ -197,12 +236,38 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeRequestStop(JNIEnv *
     g_stop = true;
 }
 
-// Returns: 0 ok, 1 no model loaded, 2 prompt longer than context, 3 decode failed.
+// Returns [template, fps_milli, n_frames, frame_width, frame_height] for the
+// loaded projector, or all zeros when none is loaded / no preference.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativeVideoConfig(
+        JNIEnv *env, jobject thiz, jint src_w, jint src_h, jint src_n_frames, jfloat src_fps) {
+    (void) thiz;
+    jint values[5] = {0, 0, 0, 0, 0};
+    if (g_mtmd) {
+        auto cfg = mtmd_get_video_config(g_mtmd, src_w, src_h, src_n_frames, src_fps);
+        values[0] = static_cast<jint>(cfg.tmpl);
+        values[1] = static_cast<jint>(cfg.fps * 1000.0f);
+        values[2] = cfg.n_frames;
+        values[3] = cfg.frame_width;
+        values[4] = cfg.frame_height;
+    }
+    jintArray out = env->NewIntArray(5);
+    env->SetIntArrayRegion(out, 0, 5, values);
+    return out;
+}
+
+// Media kinds: 0 image, 1 video frame, 2 audio. mediaImages holds RGB bytes
+// per image/frame (dims in mediaDims as w,h pairs), mediaAudio holds PCM F32
+// samples per audio unit, in the same flattened order as mediaKinds.
+// Returns: 0 ok, 1 no model, 2 prompt longer than context, 3 decode failed,
+//          4 media processing failed.
 extern "C" JNIEXPORT jint JNICALL
 Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativePrepare(
         JNIEnv *env, jobject thiz,
         jobjectArray j_roles, jobjectArray j_contents,
-        jfloat temp, jfloat top_p, jint top_k, jfloat repeat_penalty, jint max_tokens) {
+        jfloat temp, jfloat top_p, jint top_k, jfloat repeat_penalty, jint max_tokens,
+        jintArray j_media_kinds, jobjectArray j_media_images, jintArray j_media_dims,
+        jobjectArray j_media_audio) {
     (void) thiz;
     if (!g_model || !g_context) {
         return 1;
@@ -266,6 +331,164 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativePrepare(
         prompt += "assistant:";
     }
 
+    // Multimodal path: split the formatted prompt on the media marker,
+    // interleave text/media parts, tokenize, then encode+decode via mtmd.
+    bool prefetched = false;
+    const jsize n_media = (g_mtmd && j_media_kinds) ? env->GetArrayLength(j_media_kinds) : 0;
+    if (n_media > 0) {
+        std::vector<jint> kinds(static_cast<size_t>(n_media));
+        env->GetIntArrayRegion(j_media_kinds, 0, n_media, kinds.data());
+        const jsize n_dims = j_media_dims ? env->GetArrayLength(j_media_dims) : 0;
+        std::vector<jint> dims(n_dims > 0 ? static_cast<size_t>(n_dims) : 0);
+        if (n_dims > 0) {
+            env->GetIntArrayRegion(j_media_dims, 0, n_dims, dims.data());
+        }
+        const jsize n_images = j_media_images ? env->GetArrayLength(j_media_images) : 0;
+        const jsize n_audios = j_media_audio ? env->GetArrayLength(j_media_audio) : 0;
+
+        std::vector<std::vector<unsigned char>> image_data;
+        std::vector<std::vector<float>> audio_data;
+        std::vector<mtmd_bitmap *> bitmaps;
+        auto free_bitmaps = [&]() {
+            for (auto *b : bitmaps) {
+                mtmd_bitmap_free(b);
+            }
+        };
+        bool media_ok = true;
+        int img_idx = 0;
+        int dim_idx = 0;
+        int aud_idx = 0;
+        for (jint kind : kinds) {
+            if (kind == 0 || kind == 1) {
+                if (img_idx >= n_images || dim_idx + 1 >= n_dims) {
+                    media_ok = false;
+                    break;
+                }
+                const uint32_t w = static_cast<uint32_t>(dims[dim_idx++]);
+                const uint32_t h = static_cast<uint32_t>(dims[dim_idx++]);
+                auto *arr = static_cast<jbyteArray>(env->GetObjectArrayElement(j_media_images, img_idx++));
+                if (!arr) {
+                    media_ok = false;
+                    break;
+                }
+                const jsize len = env->GetArrayLength(arr);
+                std::vector<unsigned char> buf(len > 0 ? static_cast<size_t>(len) : 0);
+                if (len > 0) {
+                    env->GetByteArrayRegion(arr, 0, len, reinterpret_cast<jbyte *>(buf.data()));
+                }
+                env->DeleteLocalRef(arr);
+                image_data.push_back(std::move(buf));
+                auto *bmp = mtmd_bitmap_init(w, h, image_data.back().data());
+                if (!bmp) {
+                    media_ok = false;
+                    break;
+                }
+                if (kind == 1) {
+                    mtmd_bitmap_set_mergeable(bmp, true);
+                    mtmd_bitmap_set_is_video(bmp, true);
+                }
+                bitmaps.push_back(bmp);
+            } else if (kind == 2) {
+                if (aud_idx >= n_audios) {
+                    media_ok = false;
+                    break;
+                }
+                auto *arr = static_cast<jfloatArray>(env->GetObjectArrayElement(j_media_audio, aud_idx++));
+                if (!arr) {
+                    media_ok = false;
+                    break;
+                }
+                const jsize len = env->GetArrayLength(arr);
+                std::vector<float> buf(len > 0 ? static_cast<size_t>(len) : 0);
+                if (len > 0) {
+                    env->GetFloatArrayRegion(arr, 0, len, buf.data());
+                }
+                env->DeleteLocalRef(arr);
+                audio_data.push_back(std::move(buf));
+                auto *bmp = mtmd_bitmap_init_from_audio(audio_data.back().size(), audio_data.back().data());
+                if (!bmp) {
+                    media_ok = false;
+                    break;
+                }
+                bitmaps.push_back(bmp);
+            } else {
+                media_ok = false;
+                break;
+            }
+        }
+        if (!media_ok) {
+            LOGe("Failed to build media bitmaps");
+            free_bitmaps();
+            return 4;
+        }
+
+        const std::string marker = mtmd_default_marker();
+        std::vector<std::string> segments;
+        size_t seg_start = 0;
+        size_t seg_pos;
+        while ((seg_pos = prompt.find(marker, seg_start)) != std::string::npos) {
+            segments.push_back(prompt.substr(seg_start, seg_pos - seg_start));
+            seg_start = seg_pos + marker.size();
+        }
+        segments.push_back(prompt.substr(seg_start));
+        if (segments.size() - 1 != bitmaps.size()) {
+            LOGe("Media markers (%zu) != media units (%zu)", segments.size() - 1, bitmaps.size());
+            free_bitmaps();
+            return 4;
+        }
+
+        std::vector<mtmd_input_text> texts(segments.size());
+        std::vector<mtmd_input_part> parts;
+        for (size_t i = 0; i < segments.size(); i++) {
+            texts[i] = {segments[i].data(), segments[i].size(), false, true};
+            parts.push_back({&texts[i], nullptr});
+            if (i < bitmaps.size()) {
+                parts.push_back({nullptr, bitmaps[i]});
+            }
+        }
+        std::vector<const mtmd_input_part *> parts_ptr;
+        for (const auto &part : parts) {
+            parts_ptr.push_back(&part);
+        }
+
+        mtmd_input_chunks *chunks = mtmd_input_chunks_init();
+        int32_t res = mtmd_tokenize_from_parts(g_mtmd, chunks, parts_ptr.data(), parts_ptr.size(), false);
+        if (res != 0) {
+            LOGe("mtmd_tokenize_from_parts failed: %d", res);
+            mtmd_input_chunks_free(chunks);
+            free_bitmaps();
+            return 4;
+        }
+        size_t total_tokens = 0;
+        const size_t n_chunks = mtmd_input_chunks_size(chunks);
+        for (size_t i = 0; i < n_chunks; i++) {
+            total_tokens += mtmd_input_chunk_get_n_tokens(mtmd_input_chunks_get(chunks, i));
+        }
+        const uint32_t n_ctx_media = llama_n_ctx(g_context);
+        if (total_tokens + static_cast<size_t>(max_tokens) > n_ctx_media) {
+            LOGe("Multimodal prompt (%zu tokens) + max_tokens (%d) exceeds context (%u)",
+                 total_tokens, max_tokens, n_ctx_media);
+            mtmd_input_chunks_free(chunks);
+            free_bitmaps();
+            return 2;
+        }
+
+        llama_memory_clear(llama_get_memory(g_context), true);
+        llama_pos new_past = 0;
+        res = mtmd_helper_eval_chunks(g_mtmd, g_context, chunks, 0, 0, 512, true, &new_past);
+        const size_t n_units = bitmaps.size();
+        mtmd_input_chunks_free(chunks);
+        free_bitmaps();
+        if (res != 0) {
+            LOGe("mtmd_helper_eval_chunks failed: %d", res);
+            return 4;
+        }
+        g_pos = new_past;
+        prefetched = true;
+        LOGi("Media prefill done (%zu units, %zu tokens, n_past=%d)", n_units, total_tokens, new_past);
+    }
+
+    if (!prefetched) {
     const auto tokens = common_tokenize(g_context, prompt, false, true);
     const uint32_t n_ctx = llama_n_ctx(g_context);
     if (tokens.size() + static_cast<size_t>(max_tokens) > n_ctx) {
@@ -290,6 +513,8 @@ Java_com_lwwzh_edgemind_core_inference_JniLlamaEngine_nativePrepare(
         }
         g_pos += cur;
     }
+
+    }  // if (!prefetched)
 
     common_params_sampling sparams;
     sparams.temp = temp;

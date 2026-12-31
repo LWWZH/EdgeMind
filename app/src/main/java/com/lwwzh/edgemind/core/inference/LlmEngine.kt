@@ -21,6 +21,11 @@ data class ModelInfo(
     val vocabSize: Int,
     val hasChatTemplate: Boolean,
     val contextSize: Int,
+    /** A vision/audio projector (mmproj) is loaded alongside the model. */
+    val hasProjector: Boolean = false,
+    val supportsVision: Boolean = false,
+    val supportsAudio: Boolean = false,
+    val audioSampleRate: Int = -1,
 )
 
 sealed interface EngineState {
@@ -45,7 +50,12 @@ interface LlmEngine {
     /** Engine kind discriminator; future audio.cpp / stable-diffusion.cpp engines plug in alongside. */
     val engineKind: String get() = "llm"
 
-    suspend fun loadModel(modelPath: String, contextSize: Int, threadCount: Int)
+    suspend fun loadModel(
+        modelPath: String,
+        contextSize: Int,
+        threadCount: Int,
+        projectorPath: String? = null,
+    )
 
     suspend fun unloadModel()
 

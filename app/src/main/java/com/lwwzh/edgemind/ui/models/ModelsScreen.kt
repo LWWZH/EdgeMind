@@ -122,7 +122,9 @@ fun ModelsScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Models are stored in app storage on this device and run locally " +
-                                "with llama.cpp (CPU). A 3B model needs roughly 4 GB of free RAM.",
+                                "with llama.cpp (CPU). Multimodal models can also download a vision " +
+                                "projector to see images, video frames, and audio you attach. " +
+                                "A 3B model needs roughly 4 GB of free RAM.",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (isLoading) {
@@ -250,6 +252,11 @@ fun ModelsScreen(
                         downloaded = viewModel.isDownloaded(catalog),
                         onDownload = { viewModel.download(catalog) },
                         onCancel = { viewModel.cancelDownload(catalog.id) },
+                        projectorState = downloads[viewModel.projectorKey(catalog.id)]
+                            ?: DownloadState.Idle,
+                        projectorDownloaded = viewModel.isProjectorDownloaded(catalog),
+                        onDownloadProjector = { viewModel.downloadProjector(catalog) },
+                        onCancelProjector = { viewModel.cancelProjector(catalog) },
                     )
                 }
             }
@@ -294,6 +301,10 @@ private fun CatalogCard(
     downloaded: Boolean,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
+    projectorState: DownloadState = DownloadState.Idle,
+    projectorDownloaded: Boolean = false,
+    onDownloadProjector: () -> Unit = {},
+    onCancelProjector: () -> Unit = {},
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -366,6 +377,80 @@ private fun CatalogCard(
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
                             Text("Download")
+                        }
+                    }
+                }
+            }
+
+            if (catalog.mmprojFileName != null) {
+                Spacer(Modifier.height(12.dp))
+                if (projectorDownloaded) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            "Vision/audio projector on device",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else when (val pState = projectorState) {
+                    is DownloadState.Running -> {
+                        Text(
+                            "Vision projector (${formatBytes(catalog.mmprojSizeBytes)})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { pState.fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = String.format(
+                                    Locale.US,
+                                    "%s / %s (%d%%)",
+                                    formatBytes(pState.downloadedBytes),
+                                    formatBytes(pState.totalBytes),
+                                    (pState.fraction * 100).toInt(),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = onCancelProjector, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Filled.Stop, contentDescription = "Cancel projector download")
+                            }
+                        }
+                    }
+                    is DownloadState.Failed -> {
+                        Text(
+                            text = pState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = onDownloadProjector) {
+                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Retry projector download")
+                        }
+                    }
+                    DownloadState.Idle -> {
+                        OutlinedButton(onClick = onDownloadProjector) {
+                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                "Vision projector (~${formatBytes(catalog.mmprojSizeBytes)}), " +
+                                    "enables image/video/audio input"
+                            )
                         }
                     }
                 }

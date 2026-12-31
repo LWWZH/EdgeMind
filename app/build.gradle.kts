@@ -43,6 +43,8 @@ android {
                     "-DCMAKE_BUILD_TYPE=Release",
                     "-DBUILD_SHARED_LIBS=ON",
                     "-DLLAMA_BUILD_COMMON=ON",
+                    "-DLLAMA_BUILD_MTMD=ON",
+                    "-DMTMD_VIDEO=OFF",
                     "-DLLAMA_BUILD_TESTS=OFF",
                     "-DLLAMA_BUILD_TOOLS=OFF",
                     "-DLLAMA_BUILD_EXAMPLES=OFF",

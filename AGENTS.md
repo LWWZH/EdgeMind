@@ -62,6 +62,16 @@ navigation-compose**).
 - All native calls run on `Dispatchers.IO.limitedParallelism(1)` in
   `JniLlamaEngine` (llama contexts are not thread-safe). Context size/thread
   changes only apply on unload→load.
+- Multimodal: `LLAMA_BUILD_MTMD=ON`, `MTMD_VIDEO=OFF` (ffmpeg path unused —
+  Android decodes media itself in `MediaDecoder`: images to RGB bytes,
+  video to sampled frames, audio to mono F32 resampled to
+  `mtmd_get_audio_sample_rate`). `nativePrepare` splits the templated
+  prompt on `mtmd_default_marker()` (`<__media__>`), then
+  `mtmd_tokenize_from_parts` + `mtmd_helper_eval_chunks`. The projector
+  (mmproj) is resolved at load time via
+  `ModelRepository.projectorForPath`; catalog `mmproj*` fields are
+  separately downloadable. Media the loaded model can't consume becomes
+  a text placeholder in `JniLlamaEngine.generate` — keep both branches.
 - Future engines (audio.cpp, stable-diffusion.cpp) must be separate `.so`s
   with ggml symbols hidden — shared ggml copies collide in one process.
 

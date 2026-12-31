@@ -146,7 +146,12 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 val current = settings.value
-                container.llmEngine.loadModel(modelPath, current.contextSize, current.threadCount)
+                container.llmEngine.loadModel(
+                    modelPath,
+                    current.contextSize,
+                    current.threadCount,
+                    projectorPath = container.modelRepository.projectorForPath(modelPath)?.absolutePath,
+                )
                 container.settingsRepository.update { it.copy(activeModelPath = modelPath) }
                 autoLoadAttemptedForPath = modelPath
                 val session = currentSession.value
@@ -333,10 +338,9 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                                 }
                                 builder.append("\n--- End of attached file: ${attachment.fileName} ---")
                             }
-                            AttachmentKind.IMAGE -> builder.append(
-                                "\n\n[Image attachment: ${attachment.fileName} " +
-                                    "(not visible to the current text model)]"
-                            )
+                            // Media kinds are handled by the engine (markers for
+                            // supported models, placeholders otherwise).
+                            AttachmentKind.IMAGE, AttachmentKind.VIDEO, AttachmentKind.AUDIO -> Unit
                             AttachmentKind.FILE -> builder.append(
                                 "\n\n[File attachment: ${attachment.fileName} " +
                                     "(binary content is not readable by the current text model)]"

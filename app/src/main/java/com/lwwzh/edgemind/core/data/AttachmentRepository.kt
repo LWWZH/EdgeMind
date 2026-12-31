@@ -121,6 +121,8 @@ class AttachmentRepository(context: Context) {
 
     private fun classify(mimeType: String, extension: String): AttachmentKind = when {
         mimeType.startsWith("image/") -> AttachmentKind.IMAGE
+        mimeType.startsWith("video/") -> AttachmentKind.VIDEO
+        mimeType.startsWith("audio/") -> AttachmentKind.AUDIO
         mimeType.startsWith("text/") ||
             mimeType == "application/json" ||
             mimeType == "application/xml" ||

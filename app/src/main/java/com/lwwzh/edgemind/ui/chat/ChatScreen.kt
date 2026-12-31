@@ -2,7 +2,9 @@ package com.lwwzh.edgemind.ui.chat
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -39,6 +41,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
@@ -88,6 +93,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -746,7 +752,7 @@ private fun PendingAttachmentChip(attachment: AttachmentRef, onRemove: () -> Uni
                 modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(attachmentKindIcon(attachment.kind), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = attachment.fileName,
@@ -803,6 +809,89 @@ private fun AttachmentImage(
 }
 
 @Composable
+private fun VideoThumbnail(attachment: AttachmentRef, modifier: Modifier = Modifier) {
+    val bitmap by produceState<ImageBitmap?>(null, attachment.path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(attachment.path)
+                    val frame = retriever.getFrameAtTime(
+                        0,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    ) ?: return@runCatching null
+                    val largest = maxOf(frame.width, frame.height)
+                    val scaled = if (largest > 1024) {
+                        val scale = 1024f / largest
+                        Bitmap.createScaledBitmap(
+                            frame,
+                            (frame.width * scale).toInt().coerceAtLeast(1),
+                            (frame.height * scale).toInt().coerceAtLeast(1),
+                            true,
+                        )
+                    } else {
+                        frame
+                    }
+                    val result = scaled.asImageBitmap()
+                    if (scaled !== frame) {
+                        frame.recycle()
+                    }
+                    result
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+        }
+    }
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        val decoded = bitmap
+        if (decoded != null) {
+            Image(
+                bitmap = decoded,
+                contentDescription = attachment.fileName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                Icons.Filled.Movie,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f),
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Video attachment")
+            }
+        }
+    }
+}
+
+private fun attachmentKindIcon(kind: AttachmentKind): ImageVector = when (kind) {
+    AttachmentKind.AUDIO -> Icons.Filled.Audiotrack
+    AttachmentKind.VIDEO -> Icons.Filled.Movie
+    AttachmentKind.IMAGE -> Icons.Filled.Image
+    else -> Icons.AutoMirrored.Filled.InsertDriveFile
+}
+
+private fun attachmentKindLabel(kind: AttachmentKind): String = when (kind) {
+    AttachmentKind.TEXT -> "Text file"
+    AttachmentKind.AUDIO -> "Audio"
+    AttachmentKind.VIDEO -> "Video"
+    AttachmentKind.IMAGE -> "Image"
+    AttachmentKind.FILE -> "File"
+}
+
+@Composable
 private fun AttachmentFileRow(attachment: AttachmentRef, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
@@ -815,7 +904,7 @@ private fun AttachmentFileRow(attachment: AttachmentRef, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(28.dp))
+            Icon(attachmentKindIcon(attachment.kind), contentDescription = null, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -825,7 +914,7 @@ private fun AttachmentFileRow(attachment: AttachmentRef, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${if (attachment.kind == AttachmentKind.TEXT) "Text file" else "File"} · " +
+                    text = "${attachmentKindLabel(attachment.kind)} · " +
                         formatBytes(attachment.sizeBytes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -903,6 +992,13 @@ private fun MessageBubble(message: ChatMessage, isStreaming: Boolean = false) {
                                         .heightIn(max = 260.dp)
                                         .clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Fit,
+                                )
+                                AttachmentKind.VIDEO -> VideoThumbnail(
+                                    attachment = attachment,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(220.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
                                 )
                                 else -> AttachmentFileRow(attachment) {
                                     openAttachment(context, attachment)

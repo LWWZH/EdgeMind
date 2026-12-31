@@ -71,16 +71,20 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun attachment_imageIsReferencedByNameOnly() {
-        val original = message(Role.USER, "", ts = 1).copy(
+    fun attachment_mediaIsLeftForTheEngine() {
+        // IMAGE/VIDEO/AUDIO are not inlined here: the engine either turns them
+        // into multimodal markers (projector models) or placeholders.
+        val original = message(Role.USER, "look at this", ts = 1).copy(
             attachments = listOf(
-                attachment("i1", AttachmentKind.IMAGE, fileName = "photo.png")
+                attachment("i1", AttachmentKind.IMAGE, fileName = "photo.png"),
+                attachment("v1", AttachmentKind.VIDEO, fileName = "clip.mp4"),
+                attachment("a1", AttachmentKind.AUDIO, fileName = "note.m4a"),
             )
         )
         val prompted = ChatViewModel.withAttachmentsForPrompt(listOf(original))
 
-        assertTrue(prompted[0].content.contains("[Image attachment: photo.png"))
-        assertTrue(prompted[0].content.contains("not visible to the current text model"))
+        assertEquals("look at this", prompted[0].content)
+        assertEquals(3, prompted[0].attachments.size)
     }
 
     @Test
