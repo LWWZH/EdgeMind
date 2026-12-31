@@ -2,21 +2,25 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="branding/EdgeMind_Primary_Brand_Reversed.png">
     <source media="(prefers-color-scheme: light)" srcset="branding/EdgeMind_Secondary_Brand_Standard.png">
-    <img alt="EdgeMind" src="branding/EdgeMind_Primary_Brand_Reversed.png" width="440">
+    <img alt="EdgeMind" src="branding/EdgeMind_Primary_Logo_Reversed.png" width="380">
   </picture>
 </div>
 
-# EdgeMind
+<h1 align="center">EdgeMind</h1>
 
-[![CI](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg)](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-![Android arm64](https://img.shields.io/badge/Android-arm64--v8a%20only-brightgreen)
+<p align="center">
+  <a href="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml"><img src="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Android-arm64--v8a%20only-brightgreen" alt="Android arm64">
+</p>
 
-An AI workstation that runs entirely on your Android phone. The first engine is a
-local LLM powered by [llama.cpp](https://github.com/ggml-org/llama.cpp) (pinned as
-a git submodule); audio.cpp and stable-diffusion.cpp engines are planned as
-separate native libraries alongside it. Built with Jetpack Compose and
-Material Design 3.
+<p align="center">
+  An AI workstation that runs entirely on your Android phone. The first engine is a
+  local LLM powered by <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (pinned as
+  a git submodule); audio.cpp and stable-diffusion.cpp engines are planned as
+  separate native libraries alongside it. Built with Jetpack Compose and
+  Material Design 3.
+</p>
 
 **Status:** v1.0 — text chat with on-device GGUF models. Runs on real arm64
 devices; there is no x86_64/emulator build.
