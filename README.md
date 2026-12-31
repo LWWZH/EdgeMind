@@ -197,7 +197,9 @@ Releases are built by `.github/workflows/release.yml` when a `v*` tag is
 pushed — there is no manual upload step. Tags are created manually by the
 maintainer:
 
-1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and commit.
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts`, add a
+   matching `## [x.y.z]` section to `CHANGELOG.md` (it becomes the GitHub
+   Release notes; the workflow fails if it is missing), and commit.
 2. Maintainer tags and pushes: `git tag v0.1.0 && git push origin v0.1.0`
    (tags containing `-`, e.g. `v0.1.0-rc1`, publish as prereleases).
 3. The workflow runs tests + lint, builds the release APK, and creates a

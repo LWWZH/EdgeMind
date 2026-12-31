@@ -1,7 +1,8 @@
 name: Release
 
 # Cutting a release: bump versionCode/versionName in app/build.gradle.kts,
-# commit, then tag and push, e.g.:
+# add a matching `## [x.y.z]` section to CHANGELOG.md (used as the release
+# notes; the workflow fails fast if it is missing), commit, then tag and push, e.g.:
 #   git tag v0.1.0 && git push origin v0.1.0
 # This workflow tests/lints, builds the release APK, and publishes a
 # GitHub Release with the APK + SHA256 checksums attached.
@@ -62,6 +63,43 @@ jobs:
           EOF
           echo "Signing configured."
 
+      # Release notes come from CHANGELOG.md: extract the `## [<version>]`
+      # section for this tag and append the standard install/footer text.
+      # Fails here (before the build) if the section is missing.
+      - name: Prepare release notes
+        env:
+          TAG: ${{ github.ref_name }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          VERSION="${TAG#v}"
+          awk -v ver="$VERSION" '
+            in_section && /^## \[/ { exit }
+            in_section && /^\[/ { exit }
+            in_section {
+              if (!started && $0 ~ /^[[:space:]]*$/) next
+              started=1; lines[++n]=$0
+            }
+            $0 ~ "^## \\[" ver "\\]" { in_section=1 }
+            END {
+              while (n > 0 && lines[n] ~ /^[[:space:]]*$/) n--
+              for (i = 1; i <= n; i++) print lines[i]
+            }' CHANGELOG.md > "$RUNNER_TEMP/changelog-section.md"
+          if [ ! -s "$RUNNER_TEMP/changelog-section.md" ]; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section for tag $TAG"
+            exit 1
+          fi
+          {
+            printf '## EdgeMind %s\n\n' "$TAG"
+            cat "$RUNNER_TEMP/changelog-section.md"
+            printf '\n### Install\n\n'
+            printf 'Download the APK below and install it (allow installs from your browser/files app, or use `adb install`), then open EdgeMind, go to the **Models** tab, and download or import a GGUF model to start chatting fully on-device.\n\n'
+            if [ -z "$KEYSTORE_BASE64" ]; then
+              printf '> This APK is unsigned; Android/adb installation still works the same for sideloading. A signed build requires the maintainer to configure signing secrets (see README).\n\n'
+            fi
+            printf 'Model licenses apply to downloaded models (see README). SHA256 checksums are in `SHA256SUMS.txt`.\n'
+          } > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
@@ -95,13 +133,4 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "EdgeMind $TAG" \
             $PRERELEASE_FLAG \
-            --notes "## EdgeMind $TAG
-
-          On-device AI workstation for Android (arm64-v8a, Android 8.0/API 26+), powered by llama.cpp.
-
-          ### Install
-          Download the APK below and install it (allow installs from your browser/files app, or use \`adb install\`), then open EdgeMind, go to the **Models** tab, and download or import a GGUF model to start chatting fully on-device.
-
-          > If this APK is unsigned, Android/adb installation still works the same for sideloading; a signed build requires the maintainer to configure signing secrets (see README).
-
-          Model licenses apply to downloaded models (see README). SHA256 checksums are in \`SHA256SUMS.txt\`."
+            --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -119,6 +119,10 @@ navigation-compose**).
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml` (tests → lint →
 release APK → GitHub Release with checksums; `-` tags are prereleases).
+Release notes are **not** auto-generated from commits: the workflow extracts
+the matching `## [x.y.z]` section from `CHANGELOG.md` and fails fast if it
+is missing — always add the section when bumping the version. Commit
+messages use Conventional Commits (`chore:`, `docs:`, `feat:`, …).
 Agents may commit changes (including release-prep version bumps) when the
 maintainer asks, but **tags are always created manually by the maintainer —
 agents must never create or push tags.** SDK setup for both
