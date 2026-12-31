@@ -11,9 +11,15 @@ runs:
     - name: Accept SDK licenses and install pinned components
       shell: bash
       run: |
-        SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
-        yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses > /dev/null
-        "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" \
+        SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+        export ANDROID_SDK_ROOT="$SDK_ROOT"
+        SDKMANAGER="$(command -v sdkmanager || echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+        echo "Using sdkmanager: $SDKMANAGER (SDK root: $SDK_ROOT)"
+        # `|| true`: with pipefail, `yes` gets SIGPIPE once sdkmanager exits
+        # after accepting licenses, which would otherwise fail the step.
+        # The install below fails loudly if licenses really are missing.
+        yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+        "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
           "platforms;android-37.0" \
           "platforms;android-37.2" \
           "build-tools;38.0.0-rc2" \
