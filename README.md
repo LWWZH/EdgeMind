@@ -19,8 +19,8 @@
 </p>
 
 > [!NOTE]
-> **Status:** v1.0 — text chat with on-device GGUF models. Runs on real arm64
-> devices; there is no x86_64/emulator build.
+> **Status:** v0.1.0 — on-device LLM chat (text + multimodal input) with
+> GGUF models. Runs on real arm64 devices; there is no x86_64/emulator build.
 
 **Contents:** [Features](#features) · [Models](#models) ·
 [Using EdgeMind](#using-edgemind) · [Building](#building) ·
@@ -198,8 +198,8 @@ pushed — there is no manual upload step. Tags are created manually by the
 maintainer:
 
 1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and commit.
-2. Maintainer tags and pushes: `git tag v1.0.0 && git push origin v1.0.0`
-   (tags containing `-`, e.g. `v1.0.0-rc1`, publish as prereleases).
+2. Maintainer tags and pushes: `git tag v0.1.0 && git push origin v0.1.0`
+   (tags containing `-`, e.g. `v0.1.0-rc1`, publish as prereleases).
 3. The workflow runs tests + lint, builds the release APK, and creates a
    GitHub Release with `EdgeMind-<tag>-arm64-release.apk` and
    `SHA256SUMS.txt` attached.

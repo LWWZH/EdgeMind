@@ -119,8 +119,9 @@ navigation-compose**).
 
 Pushing a `v*` tag triggers `.github/workflows/release.yml` (tests → lint →
 release APK → GitHub Release with checksums; `-` tags are prereleases).
-**Tags are always created manually by the maintainer — agents must never
-create or push tags.** SDK setup for both
+Agents may commit changes (including release-prep version bumps) when the
+maintainer asks, but **tags are always created manually by the maintainer —
+agents must never create or push tags.** SDK setup for both
 workflows lives in `.github/actions/setup-android-sdk` — keep pins there
 and in `app/build.gradle.kts` in sync.
 
