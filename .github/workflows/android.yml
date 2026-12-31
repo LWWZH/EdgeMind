@@ -28,22 +28,8 @@ jobs:
           java-version: '25'
           cache: gradle
 
-      # NOTE: do not use android-actions/setup-android@v3 here — it tries to
-      # install the removed legacy `tools` package and fails with current
-      # cmdline-tools. The runner image already provides the SDK + sdkmanager.
-      # Package ids are the versioned ones that actually exist in the SDK
-      # repository (platforms;android-37.0/37.2, build-tools;38.0.0-rc2),
-      # mirroring the local SDK this project builds with.
-      - name: Accept SDK licenses and install pinned components
-        run: |
-          SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses > /dev/null
-          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" \
-            "platforms;android-37.0" \
-            "platforms;android-37.2" \
-            "build-tools;38.0.0-rc2" \
-            "cmake;3.22.1" \
-            "ndk;28.2.13676358"
+      - name: Install pinned Android SDK components
+        uses: ./.github/actions/setup-android-sdk
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest

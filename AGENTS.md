@@ -105,6 +105,15 @@ navigation-compose**).
   downscaled copies in `drawable-nodpi/` are generated from these; regenerate
   all densities together.
 
+## Releases
+
+Pushing a `v*` tag triggers `.github/workflows/release.yml` (tests → lint →
+release APK → GitHub Release with checksums; `-` tags are prereleases).
+**Tags are always created manually by the maintainer — agents must never
+create or push tags.** SDK setup for both
+workflows lives in `.github/actions/setup-android-sdk` — keep pins there
+and in `app/build.gradle.kts` in sync.
+
 ## Signing
 
 Release signing is opt-in: root `keystore.properties` (gitignored) with

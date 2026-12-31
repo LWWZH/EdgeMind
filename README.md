@@ -81,6 +81,24 @@ keyPassword=...
 
 then `./gradlew assembleRelease` produces a signed APK.
 
+### Cutting a release
+
+Releases are built by `.github/workflows/release.yml` when a `v*` tag is
+pushed — there is no manual upload step. Tags are created manually by the
+maintainer:
+
+1. Bump `versionCode`/`versionName` in `app/build.gradle.kts` and commit.
+2. Maintainer tags and pushes: `git tag v1.0.0 && git push origin v1.0.0`
+   (tags containing `-`, e.g. `v1.0.0-rc1`, publish as prereleases).
+3. The workflow runs tests + lint, builds the release APK, and creates a
+   GitHub Release with `EdgeMind-<tag>-arm64-release.apk` and
+   `SHA256SUMS.txt` attached.
+
+To sign release-workflow APKs, configure these repository secrets
+(**Settings → Secrets and variables → Actions**): `KEYSTORE_BASE64`
+(base64-encoded `.keystore`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
+`KEY_PASSWORD`. Without them, release APKs are unsigned.
+
 ### Verification
 
 ```bash
