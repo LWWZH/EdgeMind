@@ -41,10 +41,10 @@
   - images are previewed in the conversation (the current text-only model
     cannot analyze them yet — see Limitations);
   - other files (incl. PDF) appear as chips that open in external apps.
-- **Models** — download curated GGUF models (Llama 3.2 1B, Qwen2.5 1.5B/3B,
-  SmolLM2 1.7B, all Q4_K_M) with resumable downloads, or import your own
-  `.gguf` from device storage. Models live in app storage; the last active
-  model reloads automatically.
+- **Models** — download curated GGUF models from five families (Qwen3.5,
+  Gemma 4, MiniCPM5, SmolLM3, Llama 3.2 — 0.8B to 12B, all Q4_K_M) with
+  resumable downloads, or import your own `.gguf` from device storage.
+  Models live in app storage; the last active model reloads automatically.
 - **Settings** — system prompt, temperature/top-P/top-K/repeat penalty,
   max tokens, context size (default 4096), inference threads, theme
   (system/light/dark + dynamic color).
@@ -59,14 +59,47 @@
 
 EdgeMind runs open-weight GGUF models quantized to Q4_K_M (roughly
 4-bit weights — about a quarter of the original size, with most of the
-quality retained). The in-app catalog offers:
+quality retained). The in-app catalog is grouped by family; quants are
+from Unsloth where available, otherwise official or community
+conversions:
 
-| Model | Parameters | Download size | Best for |
-|---|---|---|---|
-| Llama 3.2 1B Instruct | 1.2B | ~0.8 GB | Quick try-out; any modern phone |
-| Qwen2.5 1.5B Instruct | 1.5B | ~1.1 GB | Recommended starting point; strong multilingual chat |
-| SmolLM2 1.7B Instruct | 1.7B | ~1.1 GB | On-device-focused everyday chat |
-| Qwen2.5 3B Instruct | 3.1B | ~2.1 GB | Best quality; needs roughly 4 GB free RAM (8 GB+ devices recommended) |
+**Qwen3.5** (Unsloth)
+
+| Model | Download | Notes |
+|---|---|---|
+| 0.8B | ~0.5 GB | Fastest; any modern phone |
+| 2B | ~1.3 GB | Good everyday balance |
+| 4B | ~2.7 GB | Smarter; ~6 GB free RAM |
+| 9B | ~5.7 GB | Flagship only (12 GB+ RAM) |
+
+**Gemma 4** (Unsloth)
+
+| Model | Download | Notes |
+|---|---|---|
+| E2B | ~3.1 GB | Efficient (~2.3B effective); file includes vision weights |
+| E4B | ~5.0 GB | ~8 GB free RAM |
+| 12B | ~7.1 GB | 12 GB+ RAM flagships only |
+
+**MiniCPM5** (official OpenBMB)
+
+| Model | Download | Notes |
+|---|---|---|
+| 1B | ~0.7 GB | Fastest MiniCPM; low-RAM phones |
+| 2B | ~1.6 GB | Strong small-model chat |
+
+**SmolLM3** (Unsloth)
+
+| Model | Download | Notes |
+|---|---|---|
+| 3B | ~1.9 GB | Good reasoning for its size; ~6 GB free RAM |
+
+**Llama 3.2** (Unsloth; 11B is a community conversion)
+
+| Model | Download | Notes |
+|---|---|---|
+| 1B Instruct | ~0.8 GB | Quick try-out |
+| 3B Instruct | ~2.0 GB | ~6 GB free RAM |
+| 11B Vision Instruct | ~6.0 GB | Vision model run in text mode; 12 GB+ RAM |
 
 You can also import any `.gguf` model from your device storage instead
 of downloading. Loading a model reserves its weights plus a KV cache

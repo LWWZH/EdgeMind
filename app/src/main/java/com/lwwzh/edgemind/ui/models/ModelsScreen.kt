@@ -234,14 +234,24 @@ fun ModelsScreen(
                 Text("Available to download", style = MaterialTheme.typography.titleMedium)
             }
 
-            items(viewModel.catalog, key = { it.id }) { catalog ->
-                CatalogCard(
-                    catalog = catalog,
-                    state = downloads[catalog.id] ?: DownloadState.Idle,
-                    downloaded = viewModel.isDownloaded(catalog),
-                    onDownload = { viewModel.download(catalog) },
-                    onCancel = { viewModel.cancelDownload(catalog.id) },
-                )
+            viewModel.catalog.groupBy { it.family }.forEach { (family, models) ->
+                item(key = "catalog-family-$family") {
+                    Text(
+                        text = family,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(models, key = { it.id }) { catalog ->
+                    CatalogCard(
+                        catalog = catalog,
+                        state = downloads[catalog.id] ?: DownloadState.Idle,
+                        downloaded = viewModel.isDownloaded(catalog),
+                        onDownload = { viewModel.download(catalog) },
+                        onCancel = { viewModel.cancelDownload(catalog.id) },
+                    )
+                }
             }
 
             item(key = "footer") {
