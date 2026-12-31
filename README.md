@@ -18,8 +18,13 @@
   Material Design 3.
 </p>
 
-**Status:** v1.0 — text chat with on-device GGUF models. Runs on real arm64
-devices; there is no x86_64/emulator build.
+> [!NOTE]
+> **Status:** v1.0 — text chat with on-device GGUF models. Runs on real arm64
+> devices; there is no x86_64/emulator build.
+
+**Contents:** [Features](#features) · [Building](#building) ·
+[Architecture](#architecture) · [Limitations / roadmap](#limitations--roadmap) ·
+[Branding](#branding) · [License](#license)
 
 ## Features
 
@@ -47,9 +52,16 @@ devices; there is no x86_64/emulator build.
 
 Requirements:
 
-- Android Studio with AGP/Native build support, or JDK 25 + Gradle wrapper.
-- Android SDK platform 37, build-tools, **NDK 28.2.13676358** and
-  **CMake 3.22.1** (pinned in `app/build.gradle.kts`; install via SDK Manager).
+- Android Studio (with NDK/CMake support), or JDK 25 + the Gradle wrapper
+  (the daemon JVM toolchain is pinned to 25 in
+  `gradle/gradle-daemon-jvm.properties`).
+- Android SDK components pinned in `app/build.gradle.kts` — install with:
+
+  ```bash
+  sdkmanager "platforms;android-37.0" "build-tools;38.0.0-rc2" \
+             "cmake;3.22.1" "ndk;28.2.13676358"
+  ```
+
 - A physical **arm64-v8a** Android device (minSdk 26) to run the app.
 
 ```bash
@@ -59,6 +71,7 @@ cd EdgeMind
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
+On Windows PowerShell, use `.\gradlew.bat` instead of `./gradlew`.
 If you cloned without submodules: `git submodule update --init`.
 
 The native build compiles the pinned llama.cpp submodule
@@ -79,7 +92,8 @@ keyAlias=...
 keyPassword=...
 ```
 
-then `./gradlew assembleRelease` produces a signed APK.
+then `./gradlew assembleRelease` produces a signed APK. For PKCS12
+keystores (the JDK default), the key password must match the store password.
 
 ### Cutting a release
 
@@ -102,7 +116,7 @@ To sign release-workflow APKs, configure these repository secrets
 ### Verification
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleRelease
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
 ```
 
 ## Architecture
@@ -121,7 +135,7 @@ Design notes:
 
 - Each message turn is stateless natively: the Kotlin side owns history,
   re-renders it with the model's own chat template (via llama.cpp `common`),
-  prefills, and streams sampled tokens. This makes regenerate/edit/session
+  prefills, and streams sampled tokens. This makes regenerate and session
   switching simple; prompt re-processing cost is acceptable at mobile chat
   lengths and history is trimmed to the context budget.
 - Inference is CPU-only and portable (single-variant ggml build,
@@ -152,6 +166,7 @@ mark only (`branding/*_Logo_*.png`).
   foreground.
 - In-app, the pure Logo appears in the chat empty state, and the full Brand
   lockup is shown in Settings → About (reversed on dark, standard on light).
+- This README header always shows the Primary Brand (reversed).
 - Downscaled in-app copies live in `res/drawable-nodpi/`
   (`logo_*.png`, `brand_*.png`).
 
