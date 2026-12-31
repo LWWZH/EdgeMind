@@ -1,3 +1,11 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/EdgeMind_Primary_Brand_Reversed.png">
+    <source media="(prefers-color-scheme: light)" srcset="branding/EdgeMind_Secondary_Brand_Standard.png">
+    <img alt="EdgeMind" src="branding/EdgeMind_Primary_Brand_Reversed.png" width="440">
+  </picture>
+</div>
+
 # EdgeMind
 
 [![CI](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg)](https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml)
