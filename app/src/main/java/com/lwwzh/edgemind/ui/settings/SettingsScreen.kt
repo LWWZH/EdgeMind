@@ -1,6 +1,8 @@
 package com.lwwzh.edgemind.ui.settings
 
 import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,8 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.ThemeMode
 import java.util.Locale
 
@@ -195,6 +202,24 @@ fun SettingsScreen(
 
             item(key = "about") {
                 SectionCard(title = "About this workstation") {
+                    // Brand lockup (logo + name): reversed on dark, standard on light.
+                    val darkTheme = when (settings.themeMode) {
+                        ThemeMode.DARK -> true
+                        ThemeMode.LIGHT -> false
+                        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    }
+                    Image(
+                        painter = painterResource(
+                            if (darkTheme) R.drawable.brand_reversed else R.drawable.brand_standard
+                        ),
+                        contentDescription = "EdgeMind brand",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Text generation runs locally via llama.cpp (ggml, CPU, arm64). " +
                             "Audio (audio.cpp) and image generation (stable-diffusion.cpp) are planned " +

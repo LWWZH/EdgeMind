@@ -113,10 +113,17 @@ Design notes:
 
 ## Branding
 
-Logo assets live in `branding/`; launcher icons in
-`app/src/main/res/mipmap-*` are generated from
-`branding/EdgeMind_Primary_Logo_Reversed.png` (mark-only adaptive foreground
-on black).
+Terminology: **Brand** = logo + name lockup (`branding/*_Brand_*.png`,
+reversed = white on black, standard = black on white); **Logo** = the pure
+mark only (`branding/*_Logo_*.png`).
+
+- Launcher icons (`app/src/main/res/mipmap-*`) are generated from the pure
+  Logo — the reversed mark on black, with a mark-shaped adaptive/monochrome
+  foreground.
+- In-app, the pure Logo appears in the chat empty state, and the full Brand
+  lockup is shown in Settings → About (reversed on dark, standard on light).
+- Downscaled in-app copies live in `res/drawable-nodpi/`
+  (`logo_*.png`, `brand_*.png`).
 
 ## License
 
