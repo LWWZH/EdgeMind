@@ -1,9 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="branding/EdgeMind_Primary_Brand_Reversed.png">
-    <source media="(prefers-color-scheme: light)" srcset="branding/EdgeMind_Secondary_Brand_Standard.png">
-    <img alt="EdgeMind" src="branding/EdgeMind_Primary_Logo_Reversed.png" width="380">
-  </picture>
+  <img alt="EdgeMind" src="branding/EdgeMind_Primary_Logo_Reversed.png" width="380">
 </div>
 
 <h1 align="center">EdgeMind</h1>
