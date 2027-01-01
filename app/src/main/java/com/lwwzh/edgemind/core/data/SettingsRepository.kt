@@ -28,6 +28,13 @@ data class AppSettings(
     /** 0 = automatic (cores - 1). Applied when a model is (re)loaded. */
     val threadCount: Int = 0,
     val activeModelPath: String? = null,
+    /** Primary file of the last loaded ASR package; null when none was loaded. */
+    val activeAsrModelPath: String? = null,
+    /** Primary file of the last loaded TTS package; null when none was loaded. */
+    val activeTtsModelPath: String? = null,
+    /** Built-in voice id for the loaded TTS family; null = model default. */
+    val ttsVoice: String? = null,
+    val ttsSpeed: Float = 1.0f,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
 ) {
@@ -65,6 +72,22 @@ class SettingsRepository(context: Context) {
             } else {
                 prefs[KEY_ACTIVE_MODEL] = next.activeModelPath
             }
+            if (next.activeAsrModelPath == null) {
+                prefs.remove(KEY_ACTIVE_ASR_MODEL)
+            } else {
+                prefs[KEY_ACTIVE_ASR_MODEL] = next.activeAsrModelPath
+            }
+            if (next.activeTtsModelPath == null) {
+                prefs.remove(KEY_ACTIVE_TTS_MODEL)
+            } else {
+                prefs[KEY_ACTIVE_TTS_MODEL] = next.activeTtsModelPath
+            }
+            if (next.ttsVoice == null) {
+                prefs.remove(KEY_TTS_VOICE)
+            } else {
+                prefs[KEY_TTS_VOICE] = next.ttsVoice
+            }
+            prefs[KEY_TTS_SPEED] = next.ttsSpeed
             prefs[KEY_THEME_MODE] = next.themeMode.name
             prefs[KEY_DYNAMIC_COLOR] = next.dynamicColor
         }
@@ -80,6 +103,10 @@ class SettingsRepository(context: Context) {
         contextSize = this[KEY_CONTEXT_SIZE] ?: 4096,
         threadCount = this[KEY_THREAD_COUNT] ?: 0,
         activeModelPath = this[KEY_ACTIVE_MODEL],
+        activeAsrModelPath = this[KEY_ACTIVE_ASR_MODEL],
+        activeTtsModelPath = this[KEY_ACTIVE_TTS_MODEL],
+        ttsVoice = this[KEY_TTS_VOICE],
+        ttsSpeed = this[KEY_TTS_SPEED] ?: 1.0f,
         themeMode = runCatching {
             ThemeMode.valueOf(this[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.name)
         }.getOrDefault(ThemeMode.SYSTEM),
@@ -96,6 +123,10 @@ class SettingsRepository(context: Context) {
         val KEY_CONTEXT_SIZE = intPreferencesKey("context_size")
         val KEY_THREAD_COUNT = intPreferencesKey("thread_count")
         val KEY_ACTIVE_MODEL = stringPreferencesKey("active_model_path")
+        val KEY_ACTIVE_ASR_MODEL = stringPreferencesKey("active_asr_model_path")
+        val KEY_ACTIVE_TTS_MODEL = stringPreferencesKey("active_tts_model_path")
+        val KEY_TTS_VOICE = stringPreferencesKey("tts_voice")
+        val KEY_TTS_SPEED = floatPreferencesKey("tts_speed")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     }

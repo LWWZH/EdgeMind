@@ -80,6 +80,9 @@ navigation-compose**).
   a text placeholder in `JniLlamaEngine.generate` — keep both branches.
 - Future engines (audio.cpp, stable-diffusion.cpp) must be separate `.so`s
   with ggml symbols hidden — shared ggml copies collide in one process.
+- **Model quant source priority:** when choosing, cataloguing, or recommending
+  GGUF quants, prefer Unsloth's first, then the model author's official
+  quants, then community quants.
 
 ## Architecture facts that are not obvious
 

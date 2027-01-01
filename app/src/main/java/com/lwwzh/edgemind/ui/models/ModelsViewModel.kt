@@ -4,9 +4,13 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwwzh.edgemind.core.data.AppSettings
+import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
+import com.lwwzh.edgemind.core.models.AudioCatalogModel
+import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.CatalogModel
 import com.lwwzh.edgemind.core.models.DownloadState
+import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
 import com.lwwzh.edgemind.core.models.ModelRepository
 import com.lwwzh.edgemind.di.AppContainer
@@ -20,8 +24,12 @@ import kotlinx.coroutines.launch
 class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     val localModels: StateFlow<List<LocalModel>> = container.modelRepository.localModels
+    val localAudioModels: StateFlow<List<LocalAudioModel>> = container.modelRepository.localAudioModels
     val downloads: StateFlow<Map<String, DownloadState>> = container.modelRepository.downloads
     val engineState: StateFlow<EngineState> = container.llmEngine.state
+    val audioEngineState: StateFlow<AudioEngineState> = container.audioEngine.state
+
+    val audioCatalog: List<AudioCatalogModel> = ModelRepository.AUDIO_CATALOG
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -36,6 +44,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     init {
         container.modelRepository.refreshLocalModels()
+        container.modelRepository.refreshAudioModels()
     }
 
     fun download(model: CatalogModel) = container.modelRepository.download(model)
@@ -59,12 +68,8 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 val current = settings.value
-                container.llmEngine.loadModel(
-                    model.path,
-                    current.contextSize,
-                    current.threadCount,
-                    projectorPath = container.modelRepository.projectorForPath(model.path)?.absolutePath,
-                )
+                // Coordinator unloads any resident audio model first (memory policy).
+                container.loadLlmModel(model.path, current.contextSize, current.threadCount)
                 container.settingsRepository.update { it.copy(activeModelPath = model.path) }
             } catch (e: CancellationException) {
                 throw e
@@ -109,6 +114,68 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
             } finally {
                 _importing.value = false
             }
+        }
+    }
+
+    fun downloadAudio(catalog: AudioCatalogModel) =
+        container.modelRepository.downloadAudioPackage(catalog)
+
+    fun cancelAudioDownload(catalogId: String) = container.modelRepository.cancelDownload(catalogId)
+
+    fun isAudioDownloaded(catalog: AudioCatalogModel): Boolean =
+        container.modelRepository.isAudioDownloaded(catalog)
+
+    fun loadAudioModel(model: LocalAudioModel) {
+        viewModelScope.launch {
+            try {
+                val current = settings.value
+                // Coordinator unloads any resident LLM first (memory policy).
+                container.loadAudioModel(model.path, model.family, current.threadCount)
+                container.settingsRepository.update { settings ->
+                    when (model.task) {
+                        AudioTask.ASR -> settings.copy(activeAsrModelPath = model.path)
+                        AudioTask.TTS -> settings.copy(activeTtsModelPath = model.path)
+                        null -> settings
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _errorMessage.value = e.message ?: "Could not load the speech model"
+            }
+        }
+    }
+
+    fun unloadAudioModel(model: LocalAudioModel) {
+        viewModelScope.launch {
+            container.audioEngine.unloadModel()
+            container.settingsRepository.update { settings ->
+                when (model.task) {
+                    AudioTask.ASR ->
+                        if (settings.activeAsrModelPath == model.path)
+                            settings.copy(activeAsrModelPath = null) else settings
+                    AudioTask.TTS ->
+                        if (settings.activeTtsModelPath == model.path)
+                            settings.copy(activeTtsModelPath = null) else settings
+                    null -> settings
+                }
+            }
+        }
+    }
+
+    fun deleteAudioModel(model: LocalAudioModel) {
+        val loaded = audioEngineState.value as? AudioEngineState.Loaded
+        viewModelScope.launch {
+            if (loaded?.modelPath == model.path) {
+                container.audioEngine.unloadModel()
+                container.settingsRepository.update { settings ->
+                    var next = settings
+                    if (settings.activeAsrModelPath == model.path) next = next.copy(activeAsrModelPath = null)
+                    if (settings.activeTtsModelPath == model.path) next = next.copy(activeTtsModelPath = null)
+                    next
+                }
+            }
+            container.modelRepository.deleteAudioModel(model)
         }
     }
 

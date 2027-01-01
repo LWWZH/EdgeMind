@@ -1,19 +1,31 @@
 package com.lwwzh.edgemind.ui.chat
 
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.data.AttachmentRepository
 import com.lwwzh.edgemind.core.data.ChatSession
+import com.lwwzh.edgemind.core.inference.AudioEngineState
+import com.lwwzh.edgemind.core.inference.AudioModelInfo
 import com.lwwzh.edgemind.core.inference.EngineState
+import com.lwwzh.edgemind.core.inference.MediaDecoder
+import com.lwwzh.edgemind.core.inference.SynthesisParams
+import com.lwwzh.edgemind.core.inference.TranscriptionParams
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
 import com.lwwzh.edgemind.core.model.Role
+import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.di.AppContainer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +43,14 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val engineState: StateFlow<EngineState> = container.llmEngine.state
+
+    val audioEngineState: StateFlow<AudioEngineState> = container.audioEngine.state
+
+    private val _transcribingAttachmentId = MutableStateFlow<String?>(null)
+    val transcribingAttachmentId: StateFlow<String?> = _transcribingAttachmentId
+
+    private val _speakingKey = MutableStateFlow<String?>(null)
+    val speakingKey: StateFlow<String?> = _speakingKey
 
     private val _activeSessionId = MutableStateFlow<String?>(null)
     val activeSessionId: StateFlow<String?> = _activeSessionId
@@ -55,7 +75,15 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     val importingAttachments: StateFlow<Boolean> = _importingAttachments
 
     private var generationJob: Job? = null
+    private var transcriptionJob: Job? = null
+    private var speakingJob: Job? = null
     private var autoLoadAttemptedForPath: String? = null
+
+    @Volatile
+    private var audioTrack: AudioTrack? = null
+
+    @Volatile
+    private var audioTrackRate: Int = 0
 
     init {
         viewModelScope.launch {
@@ -67,9 +95,15 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         // Re-load the previously active model once, so reopening the chat is instant.
+        // Skipped while a speech model is resident: the one-engine memory policy
+        // means loading the LLM here would unload audio out from under the user.
         viewModelScope.launch {
             val path = container.settingsRepository.settings.first().activeModelPath
-            if (!path.isNullOrBlank() && autoLoadAttemptedForPath != path && File(path).isFile) {
+            val audioResident = container.audioEngine.state.value is AudioEngineState.Loaded ||
+                container.audioEngine.state.value is AudioEngineState.Loading
+            if (!path.isNullOrBlank() && autoLoadAttemptedForPath != path && File(path).isFile &&
+                !audioResident
+            ) {
                 autoLoadAttemptedForPath = path
                 loadModel(path, showErrors = false)
             }
@@ -146,12 +180,8 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 val current = settings.value
-                container.llmEngine.loadModel(
-                    modelPath,
-                    current.contextSize,
-                    current.threadCount,
-                    projectorPath = container.modelRepository.projectorForPath(modelPath)?.absolutePath,
-                )
+                // Coordinator unloads any resident audio model first (memory policy).
+                container.loadLlmModel(modelPath, current.contextSize, current.threadCount)
                 container.settingsRepository.update { it.copy(activeModelPath = modelPath) }
                 autoLoadAttemptedForPath = modelPath
                 val session = currentSession.value
@@ -226,6 +256,206 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         _errorMessage.value = null
     }
 
+    // ---- Speech (audio.cpp): transcribe attachments, read replies aloud ----
+
+    /**
+     * Loads (or reuses) the selected model for [task] and returns its info.
+     * Returns null after setting [errorMessage] when no model is selected.
+     */
+    private suspend fun ensureAudioLoaded(task: AudioTask): AudioModelInfo? {
+        val current = container.settingsRepository.settings.first()
+        val path = when (task) {
+            AudioTask.ASR -> current.activeAsrModelPath
+            AudioTask.TTS -> current.activeTtsModelPath
+        }
+        if (path.isNullOrBlank()) {
+            _errorMessage.value =
+                "No ${if (task == AudioTask.ASR) "transcription" else "speech"} model selected. " +
+                    "Download one under Models → Speech models, then load it."
+            return null
+        }
+        val local = container.modelRepository.localAudioModels.value.firstOrNull { it.path == path }
+        val family = local?.family ?: container.modelRepository.audioCatalogForPath(path)?.family
+        container.ensureAudioModelLoaded(path, family, current.threadCount)
+        return (container.audioEngine.state.value as? AudioEngineState.Loaded)?.info
+    }
+
+    /**
+     * Transcribes an audio attachment with the selected ASR model and appends the
+     * transcript as a new user message, so the LLM can reason over it in later
+     * turns. The original message (and its placeholder semantics) is untouched.
+     * Loading ASR unloads the resident LLM (memory policy); the previously
+     * active LLM is reloaded afterwards when one was selected.
+     */
+    fun transcribeAttachment(attachment: AttachmentRef) {
+        if (_transcribingAttachmentId.value != null) return
+        if (_isGenerating.value) {
+            _errorMessage.value = "Stop the current reply before transcribing."
+            return
+        }
+        stopSpeaking()
+        transcriptionJob = viewModelScope.launch {
+            _transcribingAttachmentId.value = attachment.id
+            var restoreLlmPath: String? = null
+            var appended = false
+            try {
+                val current = container.settingsRepository.settings.first()
+                restoreLlmPath = (engineState.value as? EngineState.Loaded)?.modelPath
+                    ?: current.activeModelPath?.takeIf { File(it).isFile }
+                val info = ensureAudioLoaded(AudioTask.ASR) ?: return@launch
+                check(info.supportsAsr) { "The loaded speech model cannot transcribe audio" }
+                val decoded = MediaDecoder.decodeAudio(File(attachment.path), ASR_SAMPLE_RATE)
+                    ?: throw IllegalStateException(
+                        "Could not decode ${attachment.fileName} as audio."
+                    )
+                val result = container.audioEngine.transcribe(
+                    decoded.samples,
+                    decoded.sampleRate,
+                    TranscriptionParams(),
+                )
+                val text = result.text.trim()
+                if (text.isEmpty()) {
+                    throw IllegalStateException(
+                        "No speech was detected in ${attachment.fileName}."
+                    )
+                }
+                val session = currentSession.value ?: return@launch
+                val transcript = ChatMessage(
+                    role = Role.USER,
+                    content = transcriptMessageContent(attachment.fileName, text),
+                )
+                container.chatRepository.saveSession(
+                    session.copy(messages = session.messages + transcript)
+                )
+                appended = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _errorMessage.value = e.message ?: "Transcription failed"
+            } finally {
+                _transcribingAttachmentId.value = null
+                transcriptionJob = null
+                if (appended && restoreLlmPath != null) {
+                    loadModel(restoreLlmPath, showErrors = false)
+                }
+            }
+        }
+    }
+
+    /** Toggles read-aloud for an assistant [message]; tapping again while speaking stops. */
+    fun speakMessage(message: ChatMessage) {
+        val key = messageSpeechKey(message)
+        if (_speakingKey.value == key) {
+            stopSpeaking()
+            return
+        }
+        if (_isGenerating.value) return
+        stopSpeaking()
+        speakingJob = viewModelScope.launch(Dispatchers.IO) {
+            _speakingKey.value = key
+            try {
+                val info = ensureAudioLoaded(AudioTask.TTS) ?: return@launch
+                check(info.supportsTts) { "The loaded speech model cannot speak" }
+                val current = container.settingsRepository.settings.first()
+                val params = SynthesisParams(
+                    voiceId = current.ttsVoice,
+                    speed = current.ttsSpeed,
+                )
+                val chunks = chunkForSpeech(stripMarkdownForSpeech(message.content))
+                for (chunkText in chunks) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    container.audioEngine.synthesize(chunkText, params).collect { chunk ->
+                        val track = ensureAudioTrack(chunk.sampleRate)
+                        writePcm(track, chunk.samples)
+                    }
+                }
+            } catch (e: CancellationException) {
+                // User pressed stop: nothing to surface.
+            } catch (e: Throwable) {
+                _errorMessage.value = e.message ?: "Read-aloud failed"
+            } finally {
+                releaseAudioTrack()
+                _speakingKey.value = null
+                speakingJob = null
+            }
+        }
+    }
+
+    fun stopSpeaking() {
+        container.audioEngine.requestStop()
+        speakingJob?.cancel()
+        speakingJob = null
+        // Pause/flush to unblock a WRITE_BLOCKING write on the IO thread.
+        audioTrack?.let { track ->
+            runCatching { track.pause() }
+            runCatching { track.flush() }
+        }
+    }
+
+    private fun ensureAudioTrack(sampleRate: Int): AudioTrack {
+        val existing = audioTrack
+        if (existing != null && audioTrackRate == sampleRate) return existing
+        releaseAudioTrack()
+        val minBuffer = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_FLOAT,
+        ).coerceAtLeast(sampleRate * 4) // >= 1 s of F32 mono
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBuffer)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        check(track.state == AudioTrack.STATE_INITIALIZED) { "Audio output is not available" }
+        track.play()
+        audioTrack = track
+        audioTrackRate = sampleRate
+        return track
+    }
+
+    private suspend fun writePcm(track: AudioTrack, samples: FloatArray) {
+        var offset = 0
+        while (offset < samples.size) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val written = track.write(
+                samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING,
+            )
+            if (written < 0) {
+                throw IllegalStateException("Audio playback failed (error $written)")
+            }
+            offset += written
+        }
+    }
+
+    private fun releaseAudioTrack() {
+        audioTrack?.let { track ->
+            runCatching { track.pause() }
+            runCatching { track.flush() }
+            runCatching { track.stop() }
+            runCatching { track.release() }
+        }
+        audioTrack = null
+        audioTrackRate = 0
+    }
+
+    override fun onCleared() {
+        stopSpeaking()
+        transcriptionJob?.cancel()
+        super.onCleared()
+    }
+
     private suspend fun ensureSession(): ChatSession {
         currentSession.value?.let { return it }
         val loaded = engineState.value as? EngineState.Loaded
@@ -298,6 +528,101 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     companion object {
         /** Total extracted attachment text injected into one prompt, in characters. */
         const val MAX_ATTACHMENT_PROMPT_CHARS = 16_000
+
+        /** Sample rate the shipped ASR families consume (mono F32). */
+        const val ASR_SAMPLE_RATE = 16_000
+
+        /** Stable per-message key shared by the lazy list and read-aloud state. */
+        fun messageSpeechKey(message: ChatMessage): String =
+            "${message.timestampMillis}-${message.content.hashCode()}"
+
+        /**
+         * Shapes a transcript into the user message appended after transcription,
+         * so the stored chat reads naturally and the LLM can quote/reason over it.
+         */
+        fun transcriptMessageContent(fileName: String, transcript: String): String =
+            "Transcript of attached audio \"$fileName\":\n\n${transcript.trim()}"
+
+        /**
+         * Reduces Markdown to speakable plain text: links keep their label,
+         * lists/headings/quotes lose their markers, table cells are joined with
+         * commas, and emphasis/code markers are dropped.
+         */
+        fun stripMarkdownForSpeech(markdown: String): String {
+            var inFence = false
+            val out = mutableListOf<String>()
+            for (rawLine in markdown.lineSequence()) {
+                if (rawLine.trimStart().startsWith("```")) {
+                    inFence = !inFence
+                    continue
+                }
+                var line = rawLine
+                if (!inFence) {
+                    // Images keep alt text; links keep their label.
+                    line = line.replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
+                    line = line.replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
+                    line = line.replace(Regex("^\\s*#{1,6}\\s+"), "")
+                    line = line.replace(Regex("^\\s*>\\s?"), "")
+                    line = line.replace(Regex("^\\s*([-*_+])\\s+"), "")
+                    line = line.replace(Regex("^\\s*\\d+[.)]\\s+"), "")
+                    if (line.trim().matches(Regex("^[|:+\\-\\s]+$")) && line.contains('-')) {
+                        continue // table separator row
+                    }
+                    if (line.contains('|')) {
+                        line = line.trim().trim('|')
+                            .split('|').joinToString(", ") { it.trim() }
+                    }
+                    line = line.replace("**", "").replace("__", "")
+                        .replace("~~", "").replace("`", "")
+                        .replace(Regex("(?<![\\w*])[*](?=[^\\s*])"), "")
+                        .replace(Regex("(?<=[^\\s*])[*](?![\\w*])"), "")
+                }
+                out += line
+            }
+            return out.joinToString("\n")
+                .replace(Regex("[ \\t]+"), " ")
+                .replace(Regex("\\n{3,}"), "\n\n")
+                .trim()
+        }
+
+        /**
+         * Splits [text] into speakable chunks of at most [maxChars], packing
+         * whole sentences where possible and hard-splitting overlong ones.
+         */
+        fun chunkForSpeech(text: String, maxChars: Int = 240): List<String> {
+            val limit = maxChars.coerceAtLeast(40)
+            val sentences = Regex("[^.!?\\n]+(?:[.!?]+['\")\\]]*\\s*|\\n+|$)")
+                .findAll(text)
+                .map { it.value.trim() }
+                .filter { it.isNotEmpty() }
+                .toList()
+            val chunks = mutableListOf<String>()
+            val current = StringBuilder()
+
+            fun flush() {
+                if (current.isNotEmpty()) {
+                    chunks += current.toString().trim()
+                    current.clear()
+                }
+            }
+
+            for (sentence in sentences) {
+                var rest = sentence
+                while (rest.length > limit) {
+                    flush()
+                    val cut = rest.lastIndexOf(' ', limit).takeIf { it > limit / 2 } ?: limit
+                    chunks += rest.substring(0, cut).trim()
+                    rest = rest.substring(cut).trim()
+                }
+                if (current.isNotEmpty() && current.length + 1 + rest.length > limit) {
+                    flush()
+                }
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(rest)
+            }
+            flush()
+            return chunks
+        }
 
         /**
          * Inlines attachment content into the prompt copy of each message (stored

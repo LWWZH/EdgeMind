@@ -48,14 +48,17 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -154,6 +157,8 @@ fun ChatScreen(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val pendingAttachments by viewModel.pendingAttachments.collectAsStateWithLifecycle()
     val importingAttachments by viewModel.importingAttachments.collectAsStateWithLifecycle()
+    val transcribingAttachmentId by viewModel.transcribingAttachmentId.collectAsStateWithLifecycle()
+    val speakingKey by viewModel.speakingKey.collectAsStateWithLifecycle()
 
     val attachLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -536,7 +541,21 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(messages, key = { "msg-${it.timestampMillis}-${it.content.hashCode()}" }) { message ->
-                        MessageBubble(message)
+                        MessageBubble(
+                            message,
+                            onTranscribeAudio = if (message.role == Role.USER) {
+                                { attachment -> viewModel.transcribeAttachment(attachment) }
+                            } else {
+                                null
+                            },
+                            transcribingAttachmentId = transcribingAttachmentId,
+                            onToggleSpeak = if (message.role == Role.ASSISTANT) {
+                                { viewModel.speakMessage(message) }
+                            } else {
+                                null
+                            },
+                            isSpeaking = speakingKey == ChatViewModel.messageSpeechKey(message),
+                        )
                     }
                     if (hasStreaming) {
                         item(key = "streaming") {
@@ -892,7 +911,11 @@ private fun attachmentKindLabel(kind: AttachmentKind): String = when (kind) {
 }
 
 @Composable
-private fun AttachmentFileRow(attachment: AttachmentRef, onClick: () -> Unit) {
+private fun AttachmentFileRow(
+    attachment: AttachmentRef,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -920,6 +943,7 @@ private fun AttachmentFileRow(attachment: AttachmentRef, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            trailing?.invoke()
         }
     }
 }
@@ -956,7 +980,14 @@ private fun openAttachment(context: Context, attachment: AttachmentRef) {
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage, isStreaming: Boolean = false) {
+private fun MessageBubble(
+    message: ChatMessage,
+    isStreaming: Boolean = false,
+    onTranscribeAudio: ((AttachmentRef) -> Unit)? = null,
+    transcribingAttachmentId: String? = null,
+    onToggleSpeak: (() -> Unit)? = null,
+    isSpeaking: Boolean = false,
+) {
     val isUser = message.role == Role.USER
     val context = LocalContext.current
     Row(
@@ -1000,9 +1031,33 @@ private fun MessageBubble(message: ChatMessage, isStreaming: Boolean = false) {
                                         .height(220.dp)
                                         .clip(RoundedCornerShape(12.dp)),
                                 )
-                                else -> AttachmentFileRow(attachment) {
-                                    openAttachment(context, attachment)
-                                }
+                                AttachmentKind.AUDIO -> AttachmentFileRow(
+                                    attachment = attachment,
+                                    onClick = { openAttachment(context, attachment) },
+                                    trailing = onTranscribeAudio?.let { transcribe ->
+                                        {
+                                            if (transcribingAttachmentId == attachment.id) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier
+                                                        .padding(end = 8.dp)
+                                                        .size(20.dp),
+                                                )
+                                            } else {
+                                                IconButton(onClick = { transcribe(attachment) }) {
+                                                    Icon(
+                                                        Icons.Filled.RecordVoiceOver,
+                                                        contentDescription = "Transcribe audio",
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                                else -> AttachmentFileRow(
+                                    attachment = attachment,
+                                    onClick = { openAttachment(context, attachment) },
+                                )
                             }
                         }
                     }
@@ -1055,6 +1110,22 @@ private fun MessageBubble(message: ChatMessage, isStreaming: Boolean = false) {
                                 contentDescription = "Copy reply",
                                 modifier = Modifier.size(16.dp),
                             )
+                        }
+                        if (onToggleSpeak != null) {
+                            IconButton(
+                                onClick = onToggleSpeak,
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    if (isSpeaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = if (isSpeaking) {
+                                        "Stop reading aloud"
+                                    } else {
+                                        "Read reply aloud"
+                                    },
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }

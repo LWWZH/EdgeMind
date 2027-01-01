@@ -13,9 +13,10 @@
 <p align="center">
   An AI workstation that runs entirely on your Android phone. The first engine is a
   local LLM powered by <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (pinned as
-  a git submodule); audio.cpp and stable-diffusion.cpp engines are planned as
-  separate native libraries alongside it. Built with Jetpack Compose and
-  Material Design 3.
+  a git submodule), plus on-device speech (transcription and read-aloud) powered
+  by <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> as its own
+  separate native library; a stable-diffusion.cpp image engine remains planned.
+  Built with Jetpack Compose and Material Design 3.
 </p>
 
 > [!NOTE]
@@ -40,7 +41,12 @@
     injected into the prompt (8k chars/file, 16k total per prompt);
   - images, video, and audio are understood directly by multimodal
     models when their vision projector is downloaded (see Models);
+  - audio can also be **transcribed verbatim** with the audio.cpp speech
+    engine (tap Transcribe on an audio attachment), and that transcript
+    joins the chat so any text model can answer questions about it;
   - other files (incl. PDF) appear as chips that open in external apps.
+- **Read aloud** — the speaker button on any assistant reply speaks it with
+  the on-device PocketTTS voice (audio.cpp); tap again to stop.
 - **Models** — download curated GGUF models from five families (Qwen3.5,
   Gemma 4, MiniCPM5, SmolLM3, Llama 3.2 — 0.8B to 12B, all Q4_K_M) with
   resumable downloads, or import your own `.gguf` from device storage.
@@ -172,9 +178,14 @@ If you cloned without submodules: `git submodule update --init`.
 
 The native build compiles the pinned llama.cpp submodule
 (`third_party/llama.cpp`, currently b13849) plus the JNI wrapper in
-`app/src/main/cpp/` into `libedgemind_llama.so`. To upgrade llama.cpp
-deliberately: bump the submodule commit, rebuild, and re-test on a device —
-the JNI layer targets the current `llama.h`/`common` APIs.
+`app/src/main/cpp/` into `libedgemind_llama.so`. It also builds the pinned
+audio.cpp submodule (`third_party/audio.cpp`, currently `4b3ff2cc39a4`) as an
+isolated CMake sub-build — a custom composite of the shipped ASR/TTS families
+— into `libaudiocpp.so`, linked by the `libedgemind_audio.so` JNI wrapper;
+the first build therefore takes several minutes longer. To upgrade either
+engine deliberately: bump the submodule commit, rebuild, and re-test on a
+device — the JNI layers target the current `llama.h`/`common` and
+`audiocpp.h` (ABI 0.8.x) APIs.
 
 ### Release signing (optional)
 
@@ -223,7 +234,7 @@ Single `:app` module, layered packages under `com.lwwzh.edgemind`:
 
 | Area | Contents |
 |---|---|
-| `core/inference` | `LlmEngine` interface and its JNI implementation (single-threaded dispatcher, `Flow<String>` token streaming) |
+| `core/inference` | `LlmEngine` / `AudioEngine` interfaces and their JNI implementations (single-threaded dispatchers; token streaming for chat, PCM buffers for speech) |
 | `core/data` | DataStore settings; JSON-file chat/attachment persistence; attachment import |
 | `core/models` | GGUF catalog, resumable downloader, sideload import |
 | `ui/chat`, `ui/models`, `ui/settings` | Compose screens + ViewModels (Material 3) |
@@ -238,9 +249,16 @@ Design notes:
   lengths and history is trimmed to the context budget.
 - Inference is CPU-only and portable (single-variant ggml build,
   `GGML_NATIVE=OFF`, OpenMP off) for maximum device compatibility.
-- Future engines (audio.cpp for speech, stable-diffusion.cpp for images)
-  must each ship as a **separate `.so` with ggml symbols hidden** — all of
-  them vendor ggml, and two linked copies in one process collide.
+- Each engine ships as a **separate `.so` with ggml symbols hidden** — all of
+  them vendor ggml, and two linked copies in one process collide. audio.cpp is
+  built as an isolated CMake sub-build (its targets would clash with
+  llama.cpp's); upstream's version script restricts `libaudiocpp.so` to
+  `audiocpp_*` exports and the JNI wrapper (`jni_audio.map`) to its own
+  symbols. A custom composite compiles only the shipped families
+  (Moonshine ASR, Parakeet-TDT ASR, PocketTTS TTS).
+- Only one heavy engine (LLM or speech) stays resident at a time: loading one
+  unloads the other (its persisted selection is kept, so it reloads on
+  demand) to bound peak memory on mid-range phones.
 
 ## Limitations / roadmap
 
@@ -248,8 +266,12 @@ Design notes:
   projector; text-only models (MiniCPM5, SmolLM3, Llama 3.2 1B/3B) and
   models without the projector receive a textual note instead. Video is
   sampled as a limited number of frames rather than continuous motion,
-  and audio input depends on model support. PDFs are stored/openable
-  but not text-extracted.
+  and audio input depends on model support — though any attached recording
+  can be transcribed verbatim with a speech model (see Models). PDFs are
+  stored/openable but not text-extracted.
+- Speech transcription uses fixed 30-second chunking rather than VAD; very
+  long recordings are capped at 10 minutes by the audio decoder. Microphone
+  dictation is not included yet.
 - No x86_64 build — emulators are unsupported for now.
 - CPU inference only; Vulkan/OpenCL acceleration and other ggml CPU
   dispatch variants are future experiments.

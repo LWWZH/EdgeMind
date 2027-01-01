@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **On-device speech (audio.cpp)** — a second native engine (`libedgemind_audio`)
+  alongside llama.cpp, with ggml symbols hidden so the two engines coexist in
+  one process. Attach an audio recording and tap Transcribe to get a verbatim
+  transcript inserted into the chat (works with text-only LLMs), and tap the
+  speaker on any assistant reply to hear it read aloud. Speech models
+  (Moonshine/Parakeet ASR, PocketTTS TTS) download as multi-file packages from
+  the Models tab with license metadata; only one heavy engine stays resident
+  at a time to bound memory use.
+
 ## [0.1.0] - 2027-01-01
 
 Initial release: a fully on-device AI workstation for Android (arm64-v8a,

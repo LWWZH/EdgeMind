@@ -35,6 +35,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun setMaxTokens(value: Int) = update { it.copy(maxTokens = value) }
     fun setContextSize(value: Int) = update { it.copy(contextSize = value) }
     fun setThreadCount(value: Int) = update { it.copy(threadCount = value) }
+    fun setTtsVoice(value: String) =
+        update { it.copy(ttsVoice = value.trim().takeIf { voice -> voice.isNotEmpty() }) }
+
+    fun setTtsSpeed(value: Float) = update { it.copy(ttsSpeed = value) }
+
     fun setThemeMode(value: ThemeMode) = update { it.copy(themeMode = value) }
     fun setDynamicColor(value: Boolean) = update { it.copy(dynamicColor = value) }
 }

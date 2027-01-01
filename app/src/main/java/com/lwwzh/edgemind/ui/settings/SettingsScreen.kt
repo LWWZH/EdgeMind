@@ -200,6 +200,43 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "speech") {
+                SectionCard(title = "Speech") {
+                    Text("Read-aloud voice", style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = settings.ttsVoice.orEmpty(),
+                        onValueChange = { viewModel.setTtsVoice(it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Voice ID (blank = model default)") },
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Built-in voice of the loaded speech model — for example " +
+                            "\"alba\" for PocketTTS. Speech models are downloaded and " +
+                            "loaded from the Models tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SliderRow(
+                        label = "Speaking speed",
+                        valueText = String.format(Locale.US, "%.2f×", settings.ttsSpeed),
+                        value = settings.ttsSpeed,
+                        valueRange = 0.5f..2f,
+                        steps = 29,
+                        onValueChange = { viewModel.setTtsSpeed(it) },
+                    )
+                    Text(
+                        text = "Speed applies where the loaded model supports it; " +
+                            "some models use a fixed speaking rate.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             item(key = "about") {
                 SectionCard(title = "About this workstation") {
                     // Brand lockup (logo + name): reversed on dark, standard on light.
@@ -222,8 +259,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Text generation runs locally via llama.cpp (ggml, CPU, arm64). " +
-                            "Audio (audio.cpp) and image generation (stable-diffusion.cpp) are planned " +
-                            "as separate native engines alongside the LLM.",
+                            "Speech runs locally via audio.cpp as a separate native engine: " +
+                            "attach audio and transcribe it, or tap the speaker on a reply to hear it " +
+                            "read aloud. Image generation (stable-diffusion.cpp) remains planned.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

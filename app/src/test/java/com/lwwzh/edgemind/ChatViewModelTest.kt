@@ -1,9 +1,14 @@
 package com.lwwzh.edgemind
 
+import com.lwwzh.edgemind.core.inference.SynthesisParams
+import com.lwwzh.edgemind.core.inference.TranscriptionParams
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
 import com.lwwzh.edgemind.core.model.Role
+import com.lwwzh.edgemind.core.models.AudioFileEntry
+import com.lwwzh.edgemind.core.models.AudioTask
+import com.lwwzh.edgemind.core.models.AudioCatalogModel
 import com.lwwzh.edgemind.ui.chat.ChatViewModel
 import com.lwwzh.edgemind.ui.formatBytes
 import org.junit.Assert.assertEquals
@@ -105,6 +110,73 @@ class ChatViewModelTest {
         assertTrue(prompted[1].content.contains("NEWEST_TAIL"))
         assertFalse(prompted[0].content.contains("OLDEST_TAIL"))
         assertTrue(prompted[0].content.contains("[... attachment truncated ...]"))
+    }
+
+    @Test
+    fun transcript_shapedAsUserMessage() {
+        val content = ChatViewModel.transcriptMessageContent("meeting.m4a", "  hello world  ")
+        assertEquals("Transcript of attached audio \"meeting.m4a\":\n\nhello world", content)
+    }
+
+    @Test
+    fun speech_stripsMarkdownMarkers() {
+        val spoken = ChatViewModel.stripMarkdownForSpeech(
+            "# Title\n\nSome **bold** and [a link](https://example.com) here.\n" +
+                "- first item\n2. second\n\n| A | B |\n|---|---|\n| 1 | 2 |"
+        )
+        assertEquals("Title\n\nSome bold and a link here.\nfirst item\nsecond\n\nA, B\n1, 2", spoken)
+    }
+
+    @Test
+    fun speech_chunksPackWholeSentences() {
+        // 40 is the minimum chunk size; the first two sentences pack together,
+        // the third would overflow and starts a new chunk.
+        val chunks = ChatViewModel.chunkForSpeech(
+            "Alpha one here. Beta two here! Gamma three?", maxChars = 40,
+        )
+        assertEquals(listOf("Alpha one here. Beta two here!", "Gamma three?"), chunks)
+    }
+
+    @Test
+    fun speech_chunksSplitOverlongSentence() {
+        val text = "alpha beta gamma delta epsilon zeta eta theta"
+        val chunks = ChatViewModel.chunkForSpeech(text, maxChars = 40)
+        assertTrue(chunks.size > 1)
+        assertTrue(chunks.all { it.length <= 40 })
+        assertEquals(text, chunks.joinToString(" "))
+    }
+
+    @Test
+    fun synthesisParams_speedIsCoercedAndVoiceTrimmed() {
+        assertEquals(2.0f, SynthesisParams(speed = 9f).normalized().speed, 0.0f)
+        assertEquals(0.5f, SynthesisParams(speed = 0.1f).normalized().speed, 0.0f)
+        assertEquals(null, SynthesisParams(voiceId = "  ").normalized().voiceId)
+        assertEquals("alba", SynthesisParams(voiceId = " alba ").normalized().voiceId)
+    }
+
+    @Test
+    fun transcriptionParams_blankLanguageBecomesNull() {
+        assertEquals(null, TranscriptionParams(language = " ").normalized().language)
+        assertEquals("en", TranscriptionParams(language = " en ").normalized().language)
+    }
+
+    @Test
+    fun audioPackage_completenessRequiresEveryFile() {
+        val catalog = AudioCatalogModel(
+            id = "pkg",
+            title = "Pkg",
+            family = "pocket_tts_small",
+            task = AudioTask.TTS,
+            description = "desc",
+            files = listOf(
+                AudioFileEntry("model.gguf", "https://example.com/m", 10),
+                AudioFileEntry("embeddings/alba.safetensors", "https://example.com/a", 5),
+            ),
+            license = "CC-BY-4.0",
+        )
+        assertEquals(15L, catalog.totalSizeBytes)
+        assertFalse(catalog.isPackageComplete(setOf("model.gguf")))
+        assertTrue(catalog.isPackageComplete(setOf("model.gguf", "embeddings/alba.safetensors")))
     }
 
     @Test

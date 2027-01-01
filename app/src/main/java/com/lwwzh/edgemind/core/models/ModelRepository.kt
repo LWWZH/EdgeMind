@@ -45,6 +45,58 @@ data class CatalogModel(
     val mmprojSizeBytes: Long = 0L,
 )
 
+/** Which speech task an audio.cpp package serves. */
+enum class AudioTask { ASR, TTS }
+
+/** One file of a multi-file audio model package (weights, voice embeddings, …). */
+data class AudioFileEntry(
+    /** Path relative to the package directory (may contain subdirectories). */
+    val fileName: String,
+    val url: String,
+    val sizeBytes: Long,
+)
+
+/**
+ * One downloadable audio.cpp model package. Packages live under
+ * `models/audio/<id>/` — a subdirectory of the LLM models dir whose top level
+ * [ModelRepository.refreshLocalModels] scans for `*.gguf`, so audio files can
+ * never be mistaken for LLMs.
+ */
+data class AudioCatalogModel(
+    val id: String,
+    val title: String,
+    /** audio.cpp family name passed as the loader's family hint (e.g. "moonshine_asr"). */
+    val family: String,
+    val task: AudioTask,
+    val description: String,
+    val files: List<AudioFileEntry>,
+    /** Model license summary shown in the UI; only permissive entries are catalogued. */
+    val license: String,
+) {
+    val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
+
+    /** The file handed to the audio loader (weights GGUF, first entry by convention). */
+    val primaryFileName: String get() = files.first().fileName
+
+    /** True when every package file is present; [presentFiles] holds package-relative paths. */
+    fun isPackageComplete(presentFiles: Set<String>): Boolean =
+        files.all { it.fileName in presentFiles }
+}
+
+/** A downloaded audio model package on device. */
+data class LocalAudioModel(
+    val id: String,
+    val dir: File,
+    val catalog: AudioCatalogModel?,
+    val sizeBytes: Long,
+    /** Absolute path of the primary weights file, ready to hand to the loader. */
+    val path: String,
+) {
+    val name: String get() = catalog?.title ?: dir.name
+    val family: String? get() = catalog?.family
+    val task: AudioTask? get() = catalog?.task
+}
+
 sealed interface DownloadState {
     data object Idle : DownloadState
     data class Running(val downloadedBytes: Long, val totalBytes: Long) : DownloadState {
@@ -149,8 +201,18 @@ class ModelRepository(context: Context) {
     }
 
     private fun downloadInternal(key: String, fileName: String, url: String) {
-        val target = File(modelsDir, fileName)
-        val part = File(modelsDir, fileName + ".part")
+        downloadFileTo(File(modelsDir, fileName), url) { downloaded, total ->
+            _downloads.update { it + (key to DownloadState.Running(downloaded, total)) }
+        }
+    }
+
+    /**
+     * Downloads [url] to [target] with Range-resume via a sibling ".part" file,
+     * reporting `(downloaded, total)` for the file. Used for both LLM files and
+     * the individual files of an audio model package.
+     */
+    private fun downloadFileTo(target: File, url: String, report: (Long, Long) -> Unit) {
+        val part = File(target.parentFile, target.name + ".part")
         val resumeFrom = if (part.isFile) part.length() else 0L
 
         val requestBuilder = Request.Builder().url(url).header("User-Agent", "EdgeMind/0.1.0")
@@ -164,19 +226,19 @@ class ModelRepository(context: Context) {
             response.close()
             if (resumeFrom > 0) {
                 part.delete()
-                downloadInternal(key, fileName, url)
+                downloadFileTo(target, url, report)
                 return
             }
-            throw IOException("HTTP ${response.code} while downloading $fileName")
+            throw IOException("HTTP ${response.code} while downloading ${target.name}")
         }
         val body = response.body ?: run {
             response.close()
-            throw IOException("Empty response while downloading $fileName")
+            throw IOException("Empty response while downloading ${target.name}")
         }
         val append = response.code == 206 && resumeFrom > 0
         val total = resumeFrom + body.contentLength().coerceAtLeast(0L)
         var downloaded = if (append) resumeFrom else 0L
-        _downloads.update { it + (key to DownloadState.Running(downloaded, total)) }
+        report(downloaded, total)
 
         body.byteStream().use { input ->
             part.parentFile?.mkdirs()
@@ -187,9 +249,7 @@ class ModelRepository(context: Context) {
                     if (read < 0) break
                     output.write(buffer, 0, read)
                     downloaded += read
-                    _downloads.update { state ->
-                        state + (key to DownloadState.Running(downloaded, total))
-                    }
+                    report(downloaded, total)
                 }
                 output.flush()
             }
@@ -226,6 +286,95 @@ class ModelRepository(context: Context) {
         refreshLocalModels()
     }
 
+    // ---- Audio model packages (audio.cpp) ----
+    //
+    // Packages live in models/audio/<id>/ subdirectories. refreshLocalModels()
+    // only scans the top level of models/ for *.gguf, so audio weights can
+    // never be listed as — or accidentally loaded as — LLMs.
+
+    val audioModelsDir: File by lazy {
+        File(modelsDir, AUDIO_DIR_NAME).apply { mkdirs() }
+    }
+
+    private val _localAudioModels = MutableStateFlow<List<LocalAudioModel>>(emptyList())
+    val localAudioModels: StateFlow<List<LocalAudioModel>> = _localAudioModels.asStateFlow()
+
+    fun audioPackageDir(catalogId: String): File = File(audioModelsDir, catalogId)
+
+    fun refreshAudioModels() {
+        val dirs = audioModelsDir.listFiles { f -> f.isDirectory }
+            ?.sortedByDescending { it.lastModified() } ?: emptyList()
+        _localAudioModels.value = dirs.map { dir ->
+            val catalog = AUDIO_CATALOG.firstOrNull { it.id == dir.name }
+            val size = dir.walkTopDown().filter { it.isFile }
+                .sumOf { it.length() }
+            val path = catalog?.let { File(dir, it.primaryFileName).absolutePath }
+                ?: dir.walkTopDown().firstOrNull { it.isFile }?.absolutePath
+                ?: dir.absolutePath
+            LocalAudioModel(id = dir.name, dir = dir, catalog = catalog, sizeBytes = size, path = path)
+        }
+    }
+
+    fun presentAudioFiles(catalog: AudioCatalogModel): Set<String> {
+        val dir = audioPackageDir(catalog.id)
+        if (!dir.isDirectory) return emptySet()
+        return catalog.files.map { it.fileName }.filter { File(dir, it).isFile }.toSet()
+    }
+
+    fun isAudioDownloaded(catalog: AudioCatalogModel): Boolean =
+        catalog.isPackageComplete(presentAudioFiles(catalog))
+
+    /** Catalog entry serving the primary file at [path], if it is a known package. */
+    fun audioCatalogForPath(path: String): AudioCatalogModel? =
+        AUDIO_CATALOG.firstOrNull { catalog ->
+            File(File(audioPackageDir(catalog.id), catalog.primaryFileName).absolutePath) == File(path)
+        }
+
+    /** Deletes a downloaded audio package directory (caller unloads it first if resident). */
+    fun deleteAudioModel(model: LocalAudioModel) {
+        runCatching { model.dir.deleteRecursively() }
+        refreshAudioModels()
+    }
+
+    fun downloadAudioPackage(catalog: AudioCatalogModel) {
+        val key = catalog.id
+        if (jobs[key]?.isActive == true) return
+        _downloads.update { it + (key to DownloadState.Idle) }
+        val job = scope.launch {
+            try {
+                val pkgDir = audioPackageDir(catalog.id).apply { mkdirs() }
+                var completedBytes = 0L
+                for (entry in catalog.files) {
+                    val target = File(pkgDir, entry.fileName)
+                    if (target.isFile && target.length() == entry.sizeBytes) {
+                        completedBytes += entry.sizeBytes
+                        continue
+                    }
+                    val base = completedBytes
+                    downloadFileTo(target, entry.url) { downloaded, total ->
+                        _downloads.update { state ->
+                            state + (key to DownloadState.Running(
+                                downloadedBytes = base + downloaded,
+                                totalBytes = base + total.coerceAtLeast(entry.sizeBytes),
+                            ))
+                        }
+                    }
+                    completedBytes += target.length()
+                }
+                _downloads.update { it + (key to DownloadState.Idle) }
+                refreshAudioModels()
+            } catch (e: CancellationException) {
+                _downloads.update { it + (key to DownloadState.Idle) }
+                throw e
+            } catch (e: Throwable) {
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
+            } finally {
+                jobs.remove(key)
+            }
+        }
+        jobs[key] = job
+    }
+
     private fun queryDisplayName(uri: Uri): String? {
         return try {
             appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -242,6 +391,7 @@ class ModelRepository(context: Context) {
 
     companion object {
         private const val MODELS_DIR_NAME = "models"
+        private const val AUDIO_DIR_NAME = "audio"
 
         /**
          * Curated catalog, grouped by family. Q4_K_M weights from Unsloth GGUF
@@ -407,6 +557,74 @@ class ModelRepository(context: Context) {
                 mmprojFileName = "Llama-3.2-11B-Vision-Instruct-mmproj.f16.gguf",
                 mmprojUrl = "https://huggingface.co/leafspark/Llama-3.2-11B-Vision-Instruct-GGUF/resolve/main/Llama-3.2-11B-Vision-Instruct-mmproj.f16.gguf",
                 mmprojSizeBytes = 1_938_763_584L,
+            ),
+        )
+
+        /**
+         * Curated audio.cpp packages. Weights are the audio.cpp project's own
+         * GGUF conversions (`audio-cpp/audio.cpp-gguf`) of the official model
+         * releases — generic whisper.cpp/llama.cpp GGUFs are not loadable by
+         * audio.cpp loaders. Only entries whose model license permits
+         * redistribution are listed (per upstream `docs/model_licenses.md` at
+         * the pinned commit); sizes are the exact HF listing byte sizes.
+         */
+        val AUDIO_CATALOG: List<AudioCatalogModel> = listOf(
+            AudioCatalogModel(
+                id = "moonshine-small",
+                title = "Moonshine Streaming Small",
+                family = "moonshine_asr",
+                task = AudioTask.ASR,
+                description = "English speech-to-text (transcription). Small and fast; " +
+                    "best for meeting/lecture recordings you then chat about.",
+                files = listOf(
+                    AudioFileEntry(
+                        fileName = "moonshine-streaming-small-q8_0.gguf",
+                        url = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/" +
+                            "Moonshine-Streaming-GGUF/moonshine-streaming-small-q8_0.gguf",
+                        sizeBytes = 300_622_464L,
+                    ),
+                ),
+                license = "MIT (moonshine-ai/moonshine-streaming-small)",
+            ),
+            AudioCatalogModel(
+                id = "parakeet-tdt",
+                title = "Parakeet-TDT 0.6B v3",
+                family = "parakeet_tdt",
+                task = AudioTask.ASR,
+                description = "Multilingual speech-to-text (25 European languages, " +
+                    "automatic language detection). Larger and slower than Moonshine.",
+                files = listOf(
+                    AudioFileEntry(
+                        fileName = "parakeet-tdt-0.6b-v3-q8_0.gguf",
+                        url = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/" +
+                            "Parakeet-TDT-0.6B-v3-GGUF/parakeet-tdt-0.6b-v3-q8_0.gguf",
+                        sizeBytes = 915_735_472L,
+                    ),
+                ),
+                license = "CC-BY-4.0 (nvidia/parakeet-tdt-0.6b-v3); attribution required",
+            ),
+            AudioCatalogModel(
+                id = "pocket-tts-small",
+                title = "PocketTTS Small 18M",
+                family = "pocket_tts_small",
+                task = AudioTask.TTS,
+                description = "English text-to-speech for reading replies aloud. " +
+                    "Ships with the built-in \"alba\" voice; no external phonemizer needed.",
+                files = listOf(
+                    AudioFileEntry(
+                        fileName = "english-18m-refl-f32.gguf",
+                        url = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/" +
+                            "PocketTTS-Small-GGUF/english-18m-refl/english-18m-refl-f32.gguf",
+                        sizeBytes = 111_809_536L,
+                    ),
+                    AudioFileEntry(
+                        fileName = "embeddings/alba.safetensors",
+                        url = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/main/" +
+                            "PocketTTS-Small-GGUF/english-18m-refl/embeddings/alba.safetensors",
+                        sizeBytes = 4_163_992L,
+                    ),
+                ),
+                license = "CC-BY-4.0 (kyutai/pocket-tts); attribution required",
             ),
         )
     }

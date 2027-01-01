@@ -50,9 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
+import com.lwwzh.edgemind.core.models.AudioCatalogModel
+import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.CatalogModel
 import com.lwwzh.edgemind.core.models.DownloadState
+import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
 import com.lwwzh.edgemind.ui.formatBytes
 import com.lwwzh.edgemind.ui.formatParamCount
@@ -66,8 +70,10 @@ fun ModelsScreen(
     modifier: Modifier = Modifier,
 ) {
     val localModels by viewModel.localModels.collectAsStateWithLifecycle()
+    val localAudioModels by viewModel.localAudioModels.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
+    val audioEngineState by viewModel.audioEngineState.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
@@ -87,7 +93,10 @@ fun ModelsScreen(
 
     val loaded = engineState as? EngineState.Loaded
     val isLoading = engineState is EngineState.Loading
+    val audioLoaded = audioEngineState as? AudioEngineState.Loaded
+    val isLoadingAudio = audioEngineState is AudioEngineState.Loading
     var confirmDelete by remember { mutableStateOf<LocalModel?>(null) }
+    var confirmDeleteAudio by remember { mutableStateOf<LocalAudioModel?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -134,6 +143,17 @@ fun ModelsScreen(
                                 Spacer(Modifier.size(8.dp))
                                 Text(
                                     text = "Loading ${File((engineState as EngineState.Loading).modelPath).name}...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                        if (isLoadingAudio) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    text = "Loading ${File((audioEngineState as AudioEngineState.Loading).modelPath).name}...",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -215,6 +235,80 @@ fun ModelsScreen(
                 }
             }
 
+            if (localAudioModels.isNotEmpty()) {
+                item(key = "audio-downloaded-header") {
+                    Text("Speech models on device", style = MaterialTheme.typography.titleMedium)
+                }
+
+                items(localAudioModels, key = { "audio-${it.path}" }) { model ->
+                    val isAudioLoaded = audioLoaded?.modelPath == model.path
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = model.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${model.task?.name ?: "Speech"} · " +
+                                            "${model.family ?: "audio.cpp"} · " +
+                                            formatBytes(model.sizeBytes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    model.catalog?.license?.let { license ->
+                                        Text(
+                                            text = license,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (isAudioLoaded) {
+                                    AssistChip(
+                                        onClick = {},
+                                        label = { Text("Loaded") },
+                                        leadingIcon = {
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        },
+                                    )
+                                }
+                                IconButton(onClick = { confirmDeleteAudio = model }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete speech model")
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (isAudioLoaded) {
+                                    OutlinedButton(onClick = { viewModel.unloadAudioModel(model) }) {
+                                        Text("Unload")
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { viewModel.loadAudioModel(model) },
+                                        enabled = !isLoadingAudio,
+                                    ) {
+                                        Text(if (isLoadingAudio) "Loading..." else "Load")
+                                    }
+                                }
+                            }
+                            if (isAudioLoaded) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "The chat model was unloaded to free memory. " +
+                                        "Reload it from above when you want to chat again.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "import") {
                 OutlinedButton(
                     onClick = { importLauncher.launch(arrayOf("*/*")) },
@@ -261,6 +355,38 @@ fun ModelsScreen(
                 }
             }
 
+            item(key = "audio-catalog-header") {
+                Spacer(Modifier.height(4.dp))
+                Text("Speech models to download", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "On-device speech via audio.cpp. Only one heavy engine " +
+                        "(chat or speech) stays loaded at a time; loading one unloads the other.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            viewModel.audioCatalog.groupBy { it.task }.forEach { (task, models) ->
+                item(key = "audio-family-$task") {
+                    Text(
+                        text = if (task == AudioTask.ASR) "Transcription (ASR)" else "Speech (TTS)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(models, key = { "audio-catalog-${it.id}" }) { catalog ->
+                    AudioCatalogCard(
+                        catalog = catalog,
+                        state = downloads[catalog.id] ?: DownloadState.Idle,
+                        downloaded = viewModel.isAudioDownloaded(catalog),
+                        onDownload = { viewModel.downloadAudio(catalog) },
+                        onCancel = { viewModel.cancelAudioDownload(catalog.id) },
+                    )
+                }
+            }
+
             item(key = "footer") {
                 Text(
                     text = "Downloads are resumable. Imported files are copied into app storage; " +
@@ -289,6 +415,27 @@ fun ModelsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    confirmDeleteAudio?.let { model ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAudio = null },
+            title = { Text("Delete speech model?") },
+            text = {
+                Text("${model.name} (${formatBytes(model.sizeBytes)}) will be removed from this device.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteAudioModel(model)
+                        confirmDeleteAudio = null
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteAudio = null }) { Text("Cancel") }
             },
         )
     }
@@ -451,6 +598,99 @@ private fun CatalogCard(
                                 "Vision projector (~${formatBytes(catalog.mmprojSizeBytes)}), " +
                                     "enables image/video/audio input"
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioCatalogCard(
+    catalog: AudioCatalogModel,
+    state: DownloadState,
+    downloaded: Boolean,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(catalog.title, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "${catalog.task.name} · ${formatBytes(catalog.totalSizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (downloaded) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("On device") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(catalog.description, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "License: ${catalog.license}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            when (state) {
+                is DownloadState.Running -> {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = { state.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%s / %s (%d%%)",
+                                formatBytes(state.downloadedBytes),
+                                formatBytes(state.totalBytes),
+                                (state.fraction * 100).toInt(),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.Stop, contentDescription = "Cancel download")
+                        }
+                    }
+                }
+                is DownloadState.Failed -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onDownload) {
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Retry download")
+                    }
+                }
+                DownloadState.Idle -> {
+                    if (!downloaded) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = onDownload) {
+                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Download")
                         }
                     }
                 }
