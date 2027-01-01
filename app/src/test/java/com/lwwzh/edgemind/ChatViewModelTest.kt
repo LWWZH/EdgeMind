@@ -185,8 +185,8 @@ class ChatViewModelTest {
 
     @Test
     fun formatBytes_scalesUnits() {
-        assertEquals("512 B", formatBytes(512))
-        assertEquals("1.5 KiB", formatBytes(1536))
-        assertEquals("1.0 MiB", formatBytes(1024 * 1024))
+        assertEquals("512 B", formatBytes(512, java.util.Locale.US))
+        assertEquals("1.5 KiB", formatBytes(1536, java.util.Locale.US))
+        assertEquals("1.0 MiB", formatBytes(1024 * 1024, java.util.Locale.US))
     }
 }

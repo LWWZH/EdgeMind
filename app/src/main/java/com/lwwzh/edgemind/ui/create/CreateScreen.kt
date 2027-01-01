@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,7 +54,6 @@ import com.lwwzh.edgemind.core.inference.SdGenerationRequest
 import com.lwwzh.edgemind.core.inference.SdSampler
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import java.io.File
-import java.util.Locale
 
 private data class SizePreset(val label: String, val width: Int, val height: Int)
 
@@ -93,6 +93,7 @@ fun CreateScreen(
     val selectedModel by viewModel.selectedModel.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val shareImageTitle = stringResource(R.string.create_share_image_title)
 
     Scaffold(
@@ -203,7 +204,7 @@ fun CreateScreen(
             Text(
                 text = stringResource(
                     R.string.create_cfg_scale_label,
-                    String.format(Locale.US, "%.1f", cfg),
+                    String.format(locale, "%.1f", cfg),
                 ),
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -296,7 +297,7 @@ fun CreateScreen(
                         pluralStringResource(R.plurals.create_steps, image.request.steps, image.request.steps),
                         stringResource(
                             R.string.create_cfg_value,
-                            String.format(Locale.US, "%.1f", image.request.cfgScale),
+                            String.format(locale, "%.1f", image.request.cfgScale),
                         ),
                         image.seed,
                         stringResource(image.request.sampler.labelRes),

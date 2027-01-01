@@ -1,0 +1,282 @@
+<resources>
+    <string name="app_name">EdgeMind</string>
+
+    <!-- Navigation / common -->
+    <string name="nav_chat">聊天</string>
+    <string name="nav_create">创作</string>
+    <string name="nav_models">模型</string>
+    <string name="nav_settings">设置</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_loaded">已加载</string>
+    <string name="common_delete">删除</string>
+    <string name="common_close">关闭</string>
+    <string name="common_load">加载</string>
+    <string name="common_loading">正在加载...</string>
+    <string name="common_unload">卸载</string>
+    <string name="common_download">下载</string>
+    <string name="common_share">分享</string>
+    <string name="common_open_models">打开模型页</string>
+    <string name="common_go_to_models">前往模型页</string>
+
+    <!-- Sampler labels (SdSampler) -->
+    <string name="sampler_auto">自动</string>
+    <string name="sampler_euler_ancestral">Euler ancestral</string>
+    <string name="sampler_euler">Euler</string>
+    <string name="sampler_heun">Heun</string>
+    <string name="sampler_dpm_pp_2m">DPM++ 2M</string>
+    <string name="sampler_ddim_trailing">DDIM trailing</string>
+    <string name="sampler_lcm">LCM</string>
+
+    <!-- Chat -->
+    <string name="chat_history">聊天记录</string>
+    <string name="chat_switch_model_cd">切换模型</string>
+    <string name="chat_new_chat">新建聊天</string>
+    <string name="chat_new_chat_cd">新建聊天</string>
+    <string name="chat_options_cd">聊天选项</string>
+    <string name="chat_regenerate_last_reply">重新生成上条回复</string>
+    <string name="chat_clear_chat">清空聊天</string>
+    <string name="chat_unload_model">卸载模型</string>
+    <string name="chat_no_model_loaded">尚未加载模型</string>
+    <string name="chat_model_loading_pill">正在加载模型...</string>
+    <string name="chat_model_error_pill">模型加载失败</string>
+    <string name="chat_load_model_to_start">加载模型后即可开始聊天。</string>
+    <string name="chat_importing">正在导入...</string>
+    <string name="chat_attach_file_cd">添加附件</string>
+    <string name="chat_message_hint">给 EdgeMind 发消息...</string>
+    <string name="chat_stop_generating_cd">停止生成</string>
+    <string name="chat_send_cd">发送</string>
+    <string name="chat_regenerate">重新生成</string>
+    <string name="chat_loading_model_title">正在加载模型</string>
+    <string name="chat_please_wait">请稍候...</string>
+    <string name="chat_no_saved_chats">暂无已保存的聊天。</string>
+    <string name="chat_delete_cd">删除聊天</string>
+    <string name="chat_remove_attachment_cd">移除附件</string>
+    <string name="chat_video_attachment_cd">视频附件</string>
+    <string name="chat_transcribe_audio_cd">转写音频</string>
+    <string name="chat_thinking">正在思考...</string>
+    <string name="chat_copy_reply_cd">复制回复</string>
+    <string name="chat_clipboard_label">EdgeMind 回复</string>
+    <string name="chat_stop_reading_aloud_cd">停止朗读</string>
+    <string name="chat_read_reply_aloud_cd">朗读回复</string>
+    <string name="chat_edgemind_logo_cd">EdgeMind 标志</string>
+    <string name="chat_empty_ask_anything">随便问点什么</string>
+    <string name="chat_empty_runs_on_device">一切都在本机通过 llama.cpp 运行，不会离开你的手机。</string>
+    <string name="chat_empty_download_model">下载或导入一个 GGUF 模型并加载它，即可开始完全在本机聊天的体验。</string>
+    <string name="chat_transcript_heading">附件音频“%1$s”的转写：\n\n%2$s</string>
+    <string name="chat_attachment_meta">%1$s · %2$s</string>
+    <string name="chat_tokens_per_second">%1$s tok/s</string>
+    <string name="kind_text_file">文本文件</string>
+    <string name="kind_audio">音频</string>
+    <string name="kind_video">视频</string>
+    <string name="kind_image">图片</string>
+    <string name="kind_file">文件</string>
+    <string-array name="chat_suggestions">
+        <item>用三句话解释端侧 AI</item>
+        <item>写一首关于秋日山林的俳句</item>
+        <item>给我一份五天学 Kotlin 的计划</item>
+    </string-array>
+
+    <!-- Create -->
+    <string name="create_no_image_model_selected">尚未选择图像模型</string>
+    <string name="create_loaded_cd">已加载</string>
+    <string name="create_status_ready">已就绪。生成完全在本机进行；图像生成时聊天/语音模型会被卸载。</string>
+    <string name="create_status_downloaded">已下载。点击“生成”即可加载（聊天模型会被卸载）。</string>
+    <string name="create_status_no_model">请先在“模型 → 图像模型”下下载一个图像模型，然后点击“加载”。</string>
+    <string name="create_prompt_label">提示词</string>
+    <string name="create_prompt_placeholder">一间蓝瓦红顶的小房子，临水而建，水彩风</string>
+    <string name="create_negative_prompt_label">负面提示词（可选）</string>
+    <string name="create_negative_prompt_placeholder">模糊、变形、水印</string>
+    <string name="create_size_label">尺寸</string>
+    <string name="create_steps_label">步数：%1$d</string>
+    <string name="create_cfg_scale_label">CFG 强度：%1$s</string>
+    <string name="create_cfg_value">CFG %1$s</string>
+    <string name="create_sampler_label">采样器</string>
+    <string name="create_seed_label">种子（留空 = 随机）</string>
+    <string name="create_generating">正在生成…</string>
+    <string name="create_cpu_warning">CPU 生成可能需要几分钟。请保持应用在前台并连接充电器。</string>
+    <string name="create_generate_button">生成图像</string>
+    <string name="create_generated_image_cd">已生成的图像：%1$s</string>
+    <string name="create_result_metadata">%1$d × %2$d · %3$s · %4$s · 种子 %5$d · %6$s</string>
+    <string name="create_saved_to_chat">已保存到聊天</string>
+    <string name="create_save_to_chat">保存到聊天</string>
+    <string name="create_share_image_title">分享图像</string>
+    <string name="create_regenerate_same_seed">再次生成（相同种子）</string>
+    <string name="create_saved_caption">🎨 “%1$s” — %2$dx%3$d，%4$s，%5$s，种子 %6$d，%7$s</string>
+    <string name="create_step_progress">第 %1$d 步 / 共 %2$d 步</string>
+
+    <!-- Models -->
+    <string name="models_intro_title">本机 GGUF 模型</string>
+    <string name="models_intro_body">模型存储在本机应用目录中，通过 llama.cpp（CPU）在本地运行。多模态模型还可下载视觉投影器，以便查看你附加的图片、视频帧和音频。3B 模型约需 4 GB 空闲内存。</string>
+    <string name="models_loading_file">正在加载 %1$s...</string>
+    <string name="models_downloaded_header">已下载</string>
+    <string name="models_empty_downloaded">本机尚无模型。下载下方的一个，或导入一个 .gguf 文件。</string>
+    <string name="models_delete_model_cd">删除模型</string>
+    <string name="models_delete_speech_model_cd">删除语音模型</string>
+    <string name="models_delete_image_model_cd">删除图像模型</string>
+    <string name="models_loaded_info">%1$s · %2$s · 上下文 %3$d</string>
+    <string name="models_speech_on_device_header">本机语音模型</string>
+    <string name="models_local_speech_meta">%1$s · %2$s · %3$s</string>
+    <string name="models_speech_fallback_task">语音</string>
+    <string name="models_audio_loaded_note">聊天模型已卸载以释放内存。想继续聊天时，从上方重新加载即可。</string>
+    <string name="models_image_on_device_header">本机图像模型</string>
+    <string name="models_local_sd_meta">%1$s · %2$s</string>
+    <string name="models_sd_loaded_note">聊天模型已卸载以释放内存。可在“创作”标签页生成图像。</string>
+    <string name="models_importing">正在导入...</string>
+    <string name="models_import_button">从设备导入 .gguf</string>
+    <string name="models_available_header">可下载</string>
+    <string name="models_speech_download_header">可下载的语音模型</string>
+    <string name="models_speech_download_body">通过 audio.cpp 在本机进行语音处理。同一时间仅保留一个重型引擎（聊天或语音）；加载一个会卸载另一个。</string>
+    <string name="models_task_asr_header">转写（ASR）</string>
+    <string name="models_task_tts_header">语音合成（TTS）</string>
+    <string name="models_image_download_header">可下载的图像模型</string>
+    <string name="models_image_download_body">通过 stable-diffusion.cpp 在本机生成图像。同一时间仅保留一个重型引擎（聊天、语音或图像）；加载一个会卸载其他引擎。</string>
+    <string name="models_footer">下载支持断点续传。导入的文件会复制到应用存储中；你设备上的原文件不会被改动。</string>
+    <string name="models_delete_title">删除模型？</string>
+    <string name="models_delete_image_title">删除图像模型？</string>
+    <string name="models_delete_speech_title">删除语音模型？</string>
+    <string name="models_delete_body">%1$s（%2$s）将从本机删除。</string>
+    <string name="models_on_device_chip">已下载到本机</string>
+    <string name="models_retry_download">重试下载</string>
+    <string name="models_cancel_download_cd">取消下载</string>
+    <string name="models_cancel_projector_download_cd">取消投影器下载</string>
+    <string name="models_projector_on_device">视觉/音频投影器已在本机</string>
+    <string name="models_projector_downloading">视觉投影器（%1$s）</string>
+    <string name="models_retry_projector_download">重试投影器下载</string>
+    <string name="models_projector_download_button">视觉投影器（约 %1$s），可处理图片/视频/音频输入</string>
+    <string name="models_license">许可证：%1$s</string>
+    <string name="models_recommended_defaults">推荐：%1$s · CFG %2$.1f · %3$s</string>
+    <string name="models_download_progress">%1$s / %2$s（%3$d%%）</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">外观</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_dynamic_color">动态取色</string>
+    <string name="settings_dynamic_color_wallpaper">使用壁纸取色</string>
+    <string name="settings_requires_android_12">需要 Android 12 或更高版本</string>
+    <string name="settings_system_prompt">系统提示词</string>
+    <string name="settings_system_prompt_help">不为空时，每次对话都会在开头发送它。</string>
+    <string name="settings_sampling">采样</string>
+    <string name="settings_temperature">温度</string>
+    <string name="settings_top_p">Top P</string>
+    <string name="settings_top_k">Top K</string>
+    <string name="settings_repeat_penalty">重复惩罚</string>
+    <string name="settings_max_tokens">每条回复的最大 token 数</string>
+    <string name="settings_performance">性能</string>
+    <string name="settings_context_size">上下文大小</string>
+    <string name="settings_threads">线程数</string>
+    <string name="settings_threads_auto">自动</string>
+    <string name="settings_performance_help">上下文大小与线程数在模型下次加载时生效（在“模型”中卸载后重新加载）。更大的上下文会占用更多内存。</string>
+    <string name="settings_speech">语音</string>
+    <string name="settings_read_aloud_voice">朗读声音</string>
+    <string name="settings_voice_id_label">语音 ID（留空 = 模型默认）</string>
+    <string name="settings_voice_help">已加载语音模型的内置声音 —— 例如 PocketTTS 的 “alba”。语音模型需在“模型”中下载并加载。</string>
+    <string name="settings_speaking_speed">语速</string>
+    <string name="settings_speaking_speed_help">语速在所加载模型支持时生效；有些模型使用固定语速。</string>
+    <string name="settings_about_title">关于本工作站</string>
+    <string name="settings_about_body">文本生成通过 llama.cpp 在本地运行（ggml、CPU、arm64）。语音通过独立的原生引擎 audio.cpp 在本地运行：附加音频即可转写，或点击回复上的扬声器朗读。图像生成（stable-diffusion.cpp）仍在规划中。</string>
+    <string name="settings_edgemind_brand_cd">EdgeMind 品牌</string>
+
+    <!-- Errors and engine/repository messages -->
+    <string name="error_could_not_import_attachments">无法导入附件</string>
+    <string name="error_could_not_load_model">无法加载模型</string>
+    <string name="error_no_transcription_model_selected">尚未选择转写模型。请在“模型 → 语音模型”中下载一个，然后加载它。</string>
+    <string name="error_no_speech_model_selected">尚未选择语音模型。请在“模型 → 语音模型”中下载一个，然后加载它。</string>
+    <string name="error_stop_reply_before_transcribing">请先停止当前回复，再进行转写。</string>
+    <string name="error_transcription_failed">转写失败</string>
+    <string name="error_read_aloud_failed">朗读失败</string>
+    <string name="error_generation_failed">生成失败</string>
+    <string name="error_speech_model_cannot_transcribe">已加载的语音模型无法转写音频</string>
+    <string name="error_could_not_decode_audio">无法将 %1$s 解码为音频。</string>
+    <string name="error_no_speech_detected">在 %1$s 中未检测到语音。</string>
+    <string name="error_speech_model_cannot_speak">已加载的语音模型无法朗读</string>
+    <string name="error_audio_output_unavailable">音频输出不可用</string>
+    <string name="error_audio_playback_failed">音频播放失败（错误 %1$d）</string>
+    <string name="error_no_image_model_selected">尚未选择图像模型。请在“模型 → 图像模型”中下载一个，然后点击“加载”。</string>
+    <string name="error_describe_image_first">请先描述要生成的图像。</string>
+    <string name="error_seed_must_be_number">种子必须是整数（或留空表示随机）。</string>
+    <string name="error_image_generation_failed">图像生成失败</string>
+    <string name="error_gguf_expected">该文件看起来不是 GGUF 模型（需要 .gguf 后缀）。</string>
+    <string name="error_import_failed">导入失败</string>
+    <string name="error_could_not_load_speech_model">无法加载语音模型</string>
+    <string name="error_could_not_load_image_model">无法加载图像模型</string>
+    <string name="error_could_not_import_a_file">无法导入该文件</string>
+    <string name="error_file_too_large">“%1$s”大于 %2$d MB，已跳过。</string>
+    <string name="error_could_not_open_file">无法打开“%1$s”</string>
+    <string name="error_generated_image_dimensions">生成图像的尺寸不符合预期</string>
+    <string name="error_could_not_encode_png">无法将生成的图像编码为 PNG</string>
+    <string name="error_image_model_file_missing">图像模型文件不存在</string>
+    <string name="error_speech_model_file_missing">语音模型文件不存在：%1$s</string>
+    <string name="error_download_failed">下载失败</string>
+    <string name="error_http_downloading">下载 %2$s 时出现 HTTP %1$d 错误</string>
+    <string name="error_empty_response_downloading">下载 %1$s 时收到空响应</string>
+    <string name="error_incomplete_download">下载的 %1$s 不完整（已下载 %2$d / 共 %3$d 字节）。续传可能修复它。</string>
+    <string name="error_could_not_open_selected_file">无法打开所选文件</string>
+    <string name="error_native_library_failed_to_load">原生库加载失败（%1$s）。本构建仅面向 arm64-v8a 设备。</string>
+    <string name="error_llama_backend_not_initialised">llama.cpp 后端尚未初始化</string>
+    <string name="error_model_file_not_readable">模型文件不可读：%1$s</string>
+    <string name="error_projector_load_failed">加载视觉/音频投影器（mmproj）文件失败。它可能已损坏，或与该模型不匹配。</string>
+    <string name="error_model_load_failed_native">加载模型失败（原生错误 %1$d）。文件可能已损坏，或不是有效的 GGUF。</string>
+    <string name="error_empty_conversation">无法从空对话生成</string>
+    <string name="error_no_model_is_loaded">尚未加载模型</string>
+    <string name="error_prompt_too_long">提示词超出当前上下文大小。请新建聊天，或在设置中增大上下文大小后重新加载模型。</string>
+    <string name="error_media_could_not_be_processed">该模型无法处理所附加的媒体。</string>
+    <string name="error_native_generation_failed">原生生成失败（错误 %1$d）</string>
+    <string name="model_info_gguf_fallback">GGUF 模型</string>
+    <string name="error_speech_engine_failed_to_load">语音引擎加载失败（%1$s）。本构建仅面向 arm64-v8a 设备。</string>
+    <string name="error_audio_backend_not_initialised">audio.cpp 后端尚未初始化</string>
+    <string name="error_audio_abi_check_failed">audio.cpp ABI 检查失败（rc=%1$d）</string>
+    <string name="error_audio_model_file_not_readable">音频模型文件不可读：%1$s</string>
+    <string name="error_speech_model_load_failed">加载语音模型失败（原生错误 %1$d）。文件可能已损坏，或不是适用于本构建的 audio.cpp 模型包。</string>
+    <string name="error_no_audio_samples">没有可转写的音频样本</string>
+    <string name="error_invalid_sample_rate">采样率无效：%1$d</string>
+    <string name="error_no_speech_model_loaded">尚未加载语音模型</string>
+    <string name="error_speech_synthesis_failed">语音合成失败</string>
+    <string name="error_no_text_to_speak">没有可朗读的文本</string>
+    <string name="error_synthesis_no_sample_rate">语音合成未返回采样率</string>
+    <string name="model_info_audio_fallback">音频模型</string>
+    <string name="error_image_engine_failed_to_load">图像引擎加载失败（%1$s）。本构建仅面向 arm64-v8a 设备。</string>
+    <string name="error_sd_init_failed">stable-diffusion.cpp 初始化失败（rc=%1$d）</string>
+    <string name="error_sd_backend_not_initialised">stable-diffusion.cpp 后端尚未初始化</string>
+    <string name="error_image_model_spec_no_weights">图像模型规格缺少权重文件</string>
+    <string name="error_image_model_file_not_readable">图像模型文件不可读：%1$s</string>
+    <string name="error_image_model_load_failed">加载图像模型失败（原生错误 %1$d）。模型包可能不完整、不匹配或已损坏。</string>
+    <string name="error_image_prompt_empty">图像提示词为空</string>
+    <string name="error_no_image_model_loaded">尚未加载图像模型</string>
+    <string name="error_sd_unexpected_dimensions">原生层返回的图像尺寸不符合预期</string>
+    <string name="model_info_image_fallback">图像模型</string>
+
+    <!-- Catalog descriptions -->
+    <string name="catalog_desc_qwen35_0_8b">最小的 Qwen3.5。非常快，任何现代手机都能流畅运行。</string>
+    <string name="catalog_desc_qwen35_2b">速度与质量兼顾的日常之选。</string>
+    <string name="catalog_desc_qwen35_4b">明显更聪明。约需 6 GB 空闲内存。</string>
+    <string name="catalog_desc_qwen35_9b">最大的 Qwen3.5。仅旗舰手机（12 GB 以上内存）；加载和生成都较慢。</string>
+    <string name="catalog_desc_gemma4_e2b">Google 高效的 Gemma 4（有效参数约 2.3B）。GGUF 文件还包含视觉权重，因此文件更大。</string>
+    <string name="catalog_desc_gemma4_e4b">更大的 Gemma 4（有效参数约 4.5B）。约需 8 GB 空闲内存。</string>
+    <string name="catalog_desc_gemma4_12b">完整尺寸的 Gemma 4。下载较大；仅适合 12 GB 以上内存的旗舰手机。</string>
+    <string name="catalog_desc_minicpm5_1b">OpenBMB 的紧凑型 MiniCPM5。最快的 MiniCPM；适合低内存手机。</string>
+    <string name="catalog_desc_minicpm5_2b">OpenBMB 官方 GGUF。小型模型中出色的聊天质量。</string>
+    <string name="catalog_desc_smollm3_3b">Hugging Face 的 SmolLM3。以其体积而言推理能力不错；约需 6 GB 空闲内存。</string>
+    <string name="catalog_desc_llama_3_2_1b">Meta 最小的 Llama 3.2（Unsloth 量化版）。最快上手 EdgeMind 的方式。</string>
+    <string name="catalog_desc_llama_3_2_3b">Meta 的 Llama 3.2 3B（Unsloth 量化版）。约需 6 GB 空闲内存。</string>
+    <string name="catalog_desc_llama_3_2_11b_vision">以文本模式运行的视觉模型（社区 GGUF 转换；无 Unsloth/官方公开 GGUF）。下载最大；需要 12 GB 以上内存。</string>
+    <string name="catalog_desc_moonshine_small">英语语音转文本（转写）。小巧快速；适合会议/讲座录音转写后再与模型讨论。</string>
+    <string name="catalog_desc_parakeet_tdt">多语言语音转文本（25 种欧洲语言，自动语言检测）。比 Moonshine 更大、更慢。</string>
+    <string name="catalog_desc_pocket_tts_small">用于朗读回复的英语文本转语音。自带内置的 “alba” 声音；无需外部音素转换器。</string>
+    <string name="catalog_desc_sd15_pruned_emaonly">在 CPU 上以 512×512 进行文生图。经典的 SD1.5 模型文件（扩散模型、文本编码器与 VAE 合为一个文件）。每张图生成需数分钟，请备好充电器。</string>
+
+    <plurals name="chat_generated_tokens">
+        <item quantity="one">%1$d 个 token</item>
+        <item quantity="other">%1$d 个 token</item>
+    </plurals>
+    <plurals name="create_steps">
+        <item quantity="one">%1$d 步</item>
+        <item quantity="other">%1$d 步</item>
+    </plurals>
+    <plurals name="error_attachment_limit">
+        <item quantity="one">每条消息最多附加 %1$d 个附件。</item>
+        <item quantity="other">每条消息最多附加 %1$d 个附件。</item>
+    </plurals>
+</resources>

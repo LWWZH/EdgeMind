@@ -32,11 +32,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.ThemeMode
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +45,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val locale = LocalConfiguration.current.locales[0]
 
     Scaffold(
         modifier = modifier,
@@ -134,7 +135,7 @@ fun SettingsScreen(
                 SectionCard(title = stringResource(R.string.settings_sampling)) {
                     SliderRow(
                         label = stringResource(R.string.settings_temperature),
-                        valueText = String.format(Locale.US, "%.2f", settings.temperature),
+                        valueText = String.format(locale, "%.2f", settings.temperature),
                         value = settings.temperature,
                         valueRange = 0f..2f,
                         steps = 39,
@@ -142,7 +143,7 @@ fun SettingsScreen(
                     )
                     SliderRow(
                         label = stringResource(R.string.settings_top_p),
-                        valueText = String.format(Locale.US, "%.2f", settings.topP),
+                        valueText = String.format(locale, "%.2f", settings.topP),
                         value = settings.topP,
                         valueRange = 0f..1f,
                         steps = 19,
@@ -158,7 +159,7 @@ fun SettingsScreen(
                     )
                     SliderRow(
                         label = stringResource(R.string.settings_repeat_penalty),
-                        valueText = String.format(Locale.US, "%.2f", settings.repeatPenalty),
+                        valueText = String.format(locale, "%.2f", settings.repeatPenalty),
                         value = settings.repeatPenalty,
                         valueRange = 0.5f..2f,
                         steps = 29,
@@ -230,7 +231,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     SliderRow(
                         label = stringResource(R.string.settings_speaking_speed),
-                        valueText = String.format(Locale.US, "%.2f×", settings.ttsSpeed),
+                        valueText = String.format(locale, "%.2f×", settings.ttsSpeed),
                         value = settings.ttsSpeed,
                         valueRange = 0.5f..2f,
                         steps = 29,
