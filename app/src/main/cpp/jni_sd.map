@@ -1,0 +1,6 @@
+{
+  global:
+    Java_com_lwwzh_edgemind_core_inference_JniSdEngine_*;
+  local:
+    *;
+};

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lwwzh.edgemind.core.inference.GenerationParams
@@ -35,6 +36,17 @@ data class AppSettings(
     /** Built-in voice id for the loaded TTS family; null = model default. */
     val ttsVoice: String? = null,
     val ttsSpeed: Float = 1.0f,
+    /** Primary weights file of the last loaded image model; null when none was loaded. */
+    val activeSdModelPath: String? = null,
+    /** Last-used image generation defaults (Create tab). */
+    val sdWidth: Int = 512,
+    val sdHeight: Int = 512,
+    val sdSteps: Int = 20,
+    val sdCfg: Float = 7.0f,
+    /** -1 = random seed per generation; >= 0 = fixed seed. */
+    val sdSeed: Long = -1L,
+    /** SdSampler wire name of the last-used sampler. */
+    val sdSampler: String = "euler_a",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
 ) {
@@ -88,6 +100,17 @@ class SettingsRepository(context: Context) {
                 prefs[KEY_TTS_VOICE] = next.ttsVoice
             }
             prefs[KEY_TTS_SPEED] = next.ttsSpeed
+            if (next.activeSdModelPath == null) {
+                prefs.remove(KEY_ACTIVE_SD_MODEL)
+            } else {
+                prefs[KEY_ACTIVE_SD_MODEL] = next.activeSdModelPath
+            }
+            prefs[KEY_SD_WIDTH] = next.sdWidth
+            prefs[KEY_SD_HEIGHT] = next.sdHeight
+            prefs[KEY_SD_STEPS] = next.sdSteps
+            prefs[KEY_SD_CFG] = next.sdCfg
+            prefs[KEY_SD_SEED] = next.sdSeed
+            prefs[KEY_SD_SAMPLER] = next.sdSampler
             prefs[KEY_THEME_MODE] = next.themeMode.name
             prefs[KEY_DYNAMIC_COLOR] = next.dynamicColor
         }
@@ -107,6 +130,13 @@ class SettingsRepository(context: Context) {
         activeTtsModelPath = this[KEY_ACTIVE_TTS_MODEL],
         ttsVoice = this[KEY_TTS_VOICE],
         ttsSpeed = this[KEY_TTS_SPEED] ?: 1.0f,
+        activeSdModelPath = this[KEY_ACTIVE_SD_MODEL],
+        sdWidth = this[KEY_SD_WIDTH] ?: 512,
+        sdHeight = this[KEY_SD_HEIGHT] ?: 512,
+        sdSteps = this[KEY_SD_STEPS] ?: 20,
+        sdCfg = this[KEY_SD_CFG] ?: 7.0f,
+        sdSeed = this[KEY_SD_SEED] ?: -1L,
+        sdSampler = this[KEY_SD_SAMPLER] ?: "euler_a",
         themeMode = runCatching {
             ThemeMode.valueOf(this[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.name)
         }.getOrDefault(ThemeMode.SYSTEM),
@@ -127,6 +157,13 @@ class SettingsRepository(context: Context) {
         val KEY_ACTIVE_TTS_MODEL = stringPreferencesKey("active_tts_model_path")
         val KEY_TTS_VOICE = stringPreferencesKey("tts_voice")
         val KEY_TTS_SPEED = floatPreferencesKey("tts_speed")
+        val KEY_ACTIVE_SD_MODEL = stringPreferencesKey("active_sd_model_path")
+        val KEY_SD_WIDTH = intPreferencesKey("sd_width")
+        val KEY_SD_HEIGHT = intPreferencesKey("sd_height")
+        val KEY_SD_STEPS = intPreferencesKey("sd_steps")
+        val KEY_SD_CFG = floatPreferencesKey("sd_cfg")
+        val KEY_SD_SEED = longPreferencesKey("sd_seed")
+        val KEY_SD_SAMPLER = stringPreferencesKey("sd_sampler")
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     }

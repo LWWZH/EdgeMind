@@ -12,6 +12,7 @@
 # JNI exported symbols embed this class/method names; they must survive R8.
 -keep class com.lwwzh.edgemind.core.inference.JniLlamaEngine { *; }
 -keep class com.lwwzh.edgemind.core.inference.JniAudioEngine { *; }
+-keep class com.lwwzh.edgemind.core.inference.JniSdEngine { *; }
 
 # If your project uses WebView with JS, uncomment the following
 # and specify the fully qualified class name to the JavaScript interface

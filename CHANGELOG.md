@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **On-device image generation (stable-diffusion.cpp)** — a third native
+  engine (`libedgemind_sd`, pinned upstream submodule, ggml symbols hidden)
+  behind a new **Create** tab: text-to-image with prompt/negative prompt,
+  size presets, bounded steps/CFG/sampler/seed controls, live progress and
+  cancel. SD v1.5 downloads as a catalog package from the Models tab
+  (CreativeML Open RAIL-M); results save into chat as assistant image
+  messages or share as PNGs. Only one heavy engine (chat, speech or images)
+  stays resident at a time.
 - **On-device speech (audio.cpp)** — a second native engine (`libedgemind_audio`)
   alongside llama.cpp, with ggml symbols hidden so the two engines coexist in
   one process. Attach an audio recording and tap Transcribe to get a verbatim

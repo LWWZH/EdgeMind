@@ -146,3 +146,86 @@ target_link_libraries(edgemind_audio
 target_link_options(edgemind_audio PRIVATE
         -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/jni_audio.map
         -Wl,--exclude-libs,ALL)
+
+# ---------------------------------------------------------------------------
+# stable-diffusion.cpp engine: libedgemind_sd.so (thin JNI wrapper).
+#
+# Same isolation strategy as audio.cpp above: sd.cpp vendors its own ggml
+# (third_party/stable-diffusion.cpp/ggml submodule) and defines its own CMake
+# targets, so it builds as an isolated ExternalProject sub-build. Unlike
+# audio.cpp we take upstream's STATIC library and link it (plus the ggml
+# static archives) into our wrapper .so; jni_sd.map + --exclude-libs,ALL
+# then guarantee the only exported symbols are our JNI entry points, so the
+# bundled ggml copy can never interpose libedgemind_llama's in-process.
+#
+# The sub-build targets android-28, not 26: upstream's ffmpeg_process.cpp
+# uses posix_spawn (Bionic API 28+) unconditionally. This wrapper links at
+# the app minSdk (API 26), so jni_sd.cpp provides local ENOSYS shims for the
+# posix_spawn family — the library loads on API 26/27 too, and only the
+# (unused by txt2img) upstream ffmpeg subprocess path is unavailable.
+# ---------------------------------------------------------------------------
+
+set(SD_SRC ${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/stable-diffusion.cpp)
+set(SD_BUILD_DIR ${CMAKE_CURRENT_BINARY_DIR}/sd-build)
+
+set(SD_TOOLCHAIN "")
+if(DEFINED ANDROID_NDK AND ANDROID_NDK)
+    set(SD_TOOLCHAIN ${ANDROID_NDK}/build/cmake/android.toolchain.cmake)
+elseif(DEFINED CMAKE_TOOLCHAIN_FILE AND CMAKE_TOOLCHAIN_FILE)
+    set(SD_TOOLCHAIN ${CMAKE_TOOLCHAIN_FILE})
+endif()
+
+ExternalProject_Add(stable_diffusion_ext
+        SOURCE_DIR ${SD_SRC}
+        BINARY_DIR ${SD_BUILD_DIR}
+        CMAKE_GENERATOR "Ninja"
+        CMAKE_ARGS
+            -DCMAKE_TOOLCHAIN_FILE=${SD_TOOLCHAIN}
+            -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+            -DANDROID_ABI=${ANDROID_ABI}
+            -DANDROID_PLATFORM=android-28
+            -DCMAKE_BUILD_TYPE=Release
+            -DSD_BUILD_EXAMPLES=OFF
+            -DSD_OPENSSL=OFF
+            -DSD_WEBP=OFF
+            -DSD_WEBM=OFF
+            -DSD_BUILD_PCH=OFF
+            -DSD_CUDA=OFF
+            -DSD_HIPBLAS=OFF
+            -DSD_METAL=OFF
+            -DSD_VULKAN=OFF
+            -DSD_OPENCL=OFF
+            -DSD_SYCL=OFF
+            -DSD_MUSA=OFF
+            -DSD_BUILD_SHARED_LIBS=OFF
+            -DSD_USE_SYSTEM_GGML=OFF
+            -DGGML_NATIVE=OFF
+            -DGGML_BACKEND_DL=OFF
+            -DGGML_OPENMP=OFF
+        BUILD_COMMAND ${CMAKE_COMMAND} --build ${SD_BUILD_DIR} --target stable-diffusion
+        BUILD_BYPRODUCTS
+            ${SD_BUILD_DIR}/libstable-diffusion.a
+            ${SD_BUILD_DIR}/ggml/src/libggml.a
+            ${SD_BUILD_DIR}/ggml/src/libggml-cpu.a
+            ${SD_BUILD_DIR}/ggml/src/libggml-base.a
+        INSTALL_COMMAND "")
+
+add_library(edgemind_sd SHARED
+        jni_sd.cpp)
+add_dependencies(edgemind_sd stable_diffusion_ext)
+target_include_directories(edgemind_sd PRIVATE
+        ${SD_SRC}/include)
+# Link the ExternalProject archives by path; --start-group/--end-group lets
+# the linker rescan the archives for the circular sd <-> ggml references.
+target_link_libraries(edgemind_sd
+        -Wl,--start-group
+        ${SD_BUILD_DIR}/libstable-diffusion.a
+        ${SD_BUILD_DIR}/ggml/src/libggml.a
+        ${SD_BUILD_DIR}/ggml/src/libggml-cpu.a
+        ${SD_BUILD_DIR}/ggml/src/libggml-base.a
+        -Wl,--end-group
+        android
+        log)
+target_link_options(edgemind_sd PRIVATE
+        -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/jni_sd.map
+        -Wl,--exclude-libs,ALL)

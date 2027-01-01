@@ -52,12 +52,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
+import com.lwwzh.edgemind.core.inference.SdEngineState
 import com.lwwzh.edgemind.core.models.AudioCatalogModel
 import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.CatalogModel
 import com.lwwzh.edgemind.core.models.DownloadState
 import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
+import com.lwwzh.edgemind.core.models.LocalSdModel
+import com.lwwzh.edgemind.core.models.SdCatalogModel
 import com.lwwzh.edgemind.ui.formatBytes
 import com.lwwzh.edgemind.ui.formatParamCount
 import java.io.File
@@ -71,9 +74,11 @@ fun ModelsScreen(
 ) {
     val localModels by viewModel.localModels.collectAsStateWithLifecycle()
     val localAudioModels by viewModel.localAudioModels.collectAsStateWithLifecycle()
+    val localSdModels by viewModel.localSdModels.collectAsStateWithLifecycle()
     val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
     val audioEngineState by viewModel.audioEngineState.collectAsStateWithLifecycle()
+    val sdEngineState by viewModel.sdEngineState.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
@@ -95,8 +100,11 @@ fun ModelsScreen(
     val isLoading = engineState is EngineState.Loading
     val audioLoaded = audioEngineState as? AudioEngineState.Loaded
     val isLoadingAudio = audioEngineState is AudioEngineState.Loading
+    val sdLoaded = sdEngineState as? SdEngineState.Loaded
+    val isLoadingSd = sdEngineState is SdEngineState.Loading
     var confirmDelete by remember { mutableStateOf<LocalModel?>(null) }
     var confirmDeleteAudio by remember { mutableStateOf<LocalAudioModel?>(null) }
+    var confirmDeleteSd by remember { mutableStateOf<LocalSdModel?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -154,6 +162,17 @@ fun ModelsScreen(
                                 Spacer(Modifier.size(8.dp))
                                 Text(
                                     text = "Loading ${File((audioEngineState as AudioEngineState.Loading).modelPath).name}...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                        if (isLoadingSd) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    text = "Loading ${File((sdEngineState as SdEngineState.Loading).modelPath).name}...",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -309,6 +328,79 @@ fun ModelsScreen(
                 }
             }
 
+            if (localSdModels.isNotEmpty()) {
+                item(key = "sd-downloaded-header") {
+                    Text("Image models on device", style = MaterialTheme.typography.titleMedium)
+                }
+
+                items(localSdModels, key = { "sd-${it.primaryPath}" }) { model ->
+                    val isSdLoaded = sdLoaded?.modelPath == model.primaryPath
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = model.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${model.catalog?.family ?: "stable-diffusion.cpp"} · " +
+                                            formatBytes(model.sizeBytes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    model.catalog?.license?.let { license ->
+                                        Text(
+                                            text = license,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (isSdLoaded) {
+                                    AssistChip(
+                                        onClick = {},
+                                        label = { Text("Loaded") },
+                                        leadingIcon = {
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        },
+                                    )
+                                }
+                                IconButton(onClick = { confirmDeleteSd = model }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete image model")
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (isSdLoaded) {
+                                    OutlinedButton(onClick = { viewModel.unloadSdModel(model) }) {
+                                        Text("Unload")
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = { viewModel.loadSdModel(model) },
+                                        enabled = !isLoadingSd,
+                                    ) {
+                                        Text(if (isLoadingSd) "Loading..." else "Load")
+                                    }
+                                }
+                            }
+                            if (isSdLoaded) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "The chat model was unloaded to free memory. " +
+                                        "Generate images from the Create tab.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "import") {
                 OutlinedButton(
                     onClick = { importLauncher.launch(arrayOf("*/*")) },
@@ -387,6 +479,29 @@ fun ModelsScreen(
                 }
             }
 
+            item(key = "sd-catalog-header") {
+                Spacer(Modifier.height(4.dp))
+                Text("Image models to download", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "On-device image generation via stable-diffusion.cpp. " +
+                        "Only one heavy engine (chat, speech or images) stays loaded " +
+                        "at a time; loading one unloads the others.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            items(viewModel.sdCatalog, key = { "sd-catalog-${it.id}" }) { catalog ->
+                SdCatalogCard(
+                    catalog = catalog,
+                    state = downloads[catalog.id] ?: DownloadState.Idle,
+                    downloaded = viewModel.isSdDownloaded(catalog),
+                    onDownload = { viewModel.downloadSd(catalog) },
+                    onCancel = { viewModel.cancelSdDownload(catalog.id) },
+                )
+            }
+
             item(key = "footer") {
                 Text(
                     text = "Downloads are resumable. Imported files are copied into app storage; " +
@@ -415,6 +530,27 @@ fun ModelsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    confirmDeleteSd?.let { model ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSd = null },
+            title = { Text("Delete image model?") },
+            text = {
+                Text("${model.name} (${formatBytes(model.sizeBytes)}) will be removed from this device.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteSdModel(model)
+                        confirmDeleteSd = null
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteSd = null }) { Text("Cancel") }
             },
         )
     }
@@ -640,6 +776,105 @@ private fun AudioCatalogCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "License: ${catalog.license}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            when (state) {
+                is DownloadState.Running -> {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = { state.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "%s / %s (%d%%)",
+                                formatBytes(state.downloadedBytes),
+                                formatBytes(state.totalBytes),
+                                (state.fraction * 100).toInt(),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.Stop, contentDescription = "Cancel download")
+                        }
+                    }
+                }
+                is DownloadState.Failed -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onDownload) {
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Retry download")
+                    }
+                }
+                DownloadState.Idle -> {
+                    if (!downloaded) {
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedButton(onClick = onDownload) {
+                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Download")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SdCatalogCard(
+    catalog: SdCatalogModel,
+    state: DownloadState,
+    downloaded: Boolean,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(catalog.title, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "${catalog.family} · ${formatBytes(catalog.totalSizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (downloaded) {
+                    AssistChip(
+                        onClick = {},
+                        label = { Text("On device") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(catalog.description, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "License: ${catalog.license}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Recommended: ${catalog.defaultSteps} steps · CFG ${catalog.defaultCfg} · " +
+                    catalog.defaultSamplerWire,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

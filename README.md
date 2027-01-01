@@ -14,8 +14,9 @@
   An AI workstation that runs entirely on your Android phone. The first engine is a
   local LLM powered by <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> (pinned as
   a git submodule), plus on-device speech (transcription and read-aloud) powered
-  by <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> as its own
-  separate native library; a stable-diffusion.cpp image engine remains planned.
+  by <a href="https://github.com/0xShug0/audio.cpp">audio.cpp</a> and on-device image
+  generation powered by <a href="https://github.com/leejet/stable-diffusion.cpp">stable-diffusion.cpp</a>,
+  each as its own separate native library.
   Built with Jetpack Compose and Material Design 3.
 </p>
 
@@ -47,6 +48,11 @@
   - other files (incl. PDF) appear as chips that open in external apps.
 - **Read aloud** — the speaker button on any assistant reply speaks it with
   the on-device PocketTTS voice (audio.cpp); tap again to stop.
+- **Create images** — the Create tab generates pictures on-device with
+  stable-diffusion.cpp (SD v1.5 in v1): prompt + negative prompt, size presets,
+  steps/CFG/sampler/seed controls, live progress and cancel. Results can be
+  saved into the chat as an assistant image message or shared as a PNG.
+  Generation is CPU-bound and takes minutes per image.
 - **Models** — download curated GGUF models from five families (Qwen3.5,
   Gemma 4, MiniCPM5, SmolLM3, Llama 3.2 — 0.8B to 12B, all Q4_K_M) with
   resumable downloads, or import your own `.gguf` from device storage.
@@ -234,10 +240,10 @@ Single `:app` module, layered packages under `com.lwwzh.edgemind`:
 
 | Area | Contents |
 |---|---|
-| `core/inference` | `LlmEngine` / `AudioEngine` interfaces and their JNI implementations (single-threaded dispatchers; token streaming for chat, PCM buffers for speech) |
+| `core/inference` | `LlmEngine` / `AudioEngine` / `SdEngine` interfaces and their JNI implementations (single-threaded dispatchers; token streaming for chat, PCM buffers for speech, RGB frames for images) |
 | `core/data` | DataStore settings; JSON-file chat/attachment persistence; attachment import |
 | `core/models` | GGUF catalog, resumable downloader, sideload import |
-| `ui/chat`, `ui/models`, `ui/settings` | Compose screens + ViewModels (Material 3) |
+| `ui/chat`, `ui/create`, `ui/models`, `ui/settings` | Compose screens + ViewModels (Material 3) |
 | `di` | Manual app-scope container (holds the loaded model across navigation) |
 
 Design notes:
@@ -255,10 +261,15 @@ Design notes:
   llama.cpp's); upstream's version script restricts `libaudiocpp.so` to
   `audiocpp_*` exports and the JNI wrapper (`jni_audio.map`) to its own
   symbols. A custom composite compiles only the shipped families
-  (Moonshine ASR, Parakeet-TDT ASR, PocketTTS TTS).
-- Only one heavy engine (LLM or speech) stays resident at a time: loading one
-  unloads the other (its persisted selection is kept, so it reloads on
-  demand) to bound peak memory on mid-range phones.
+  (Moonshine ASR, Parakeet-TDT ASR, PocketTTS TTS). stable-diffusion.cpp
+  follows the same pattern: an isolated static sub-build linked into
+  `libedgemind_sd.so` with `jni_sd.map` + `--exclude-libs,ALL` (its sub-build
+  targets android-28 because upstream uses `posix_spawn` unconditionally;
+  the wrapper links at minSdk API 26 with local ENOSYS `posix_spawn` shims,
+  so only upstream's unused-by-txt2img ffmpeg subprocess path is disabled).
+- Only one heavy engine (LLM, speech or images) stays resident at a time:
+  loading one unloads the others (their persisted selections are kept, so
+  they reload on demand) to bound peak memory on mid-range phones.
 
 ## Limitations / roadmap
 
@@ -272,6 +283,9 @@ Design notes:
 - Speech transcription uses fixed 30-second chunking rather than VAD; very
   long recordings are capped at 10 minutes by the audio decoder. Microphone
   dictation is not included yet.
+- Image generation (Create tab) is text-to-image only, with one SD v1.5-class
+  checkpoint in the catalog; no img2img/inpainting/ControlNet/LoRA, and CPU
+  generation takes minutes per image.
 - No x86_64 build — emulators are unsupported for now.
 - CPU inference only; Vulkan/OpenCL acceleration and other ggml CPU
   dispatch variants are future experiments.

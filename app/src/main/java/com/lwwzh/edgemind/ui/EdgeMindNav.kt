@@ -3,6 +3,7 @@ package com.lwwzh.edgemind.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -21,6 +22,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lwwzh.edgemind.di.AppContainer
 import com.lwwzh.edgemind.ui.chat.ChatScreen
 import com.lwwzh.edgemind.ui.chat.ChatViewModel
+import com.lwwzh.edgemind.ui.create.CreateScreen
+import com.lwwzh.edgemind.ui.create.CreateViewModel
 import com.lwwzh.edgemind.ui.models.ModelsScreen
 import com.lwwzh.edgemind.ui.models.ModelsViewModel
 import com.lwwzh.edgemind.ui.settings.SettingsScreen
@@ -28,6 +31,7 @@ import com.lwwzh.edgemind.ui.settings.SettingsViewModel
 
 private enum class Tab(val label: String) {
     CHAT("Chat"),
+    CREATE("Create"),
     MODELS("Models"),
     SETTINGS("Settings"),
 }
@@ -36,6 +40,9 @@ private enum class Tab(val label: String) {
 fun EdgeMindNav(container: AppContainer, modifier: Modifier = Modifier) {
     var tab by rememberSaveable { mutableStateOf(Tab.CHAT) }
     val factory = remember(container) { ViewModelFactory(container) }
+    // One ChatViewModel for the whole Nav host so the Create tab can append
+    // generated images to the same active session.
+    val chatViewModel: ChatViewModel = viewModel(factory = factory)
 
     Scaffold(
         modifier = modifier,
@@ -46,6 +53,12 @@ fun EdgeMindNav(container: AppContainer, modifier: Modifier = Modifier) {
                     onClick = { tab = Tab.CHAT },
                     icon = { Icon(Icons.Filled.ChatBubble, contentDescription = Tab.CHAT.label) },
                     label = { Text(Tab.CHAT.label) },
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.CREATE,
+                    onClick = { tab = Tab.CREATE },
+                    icon = { Icon(Icons.Filled.Create, contentDescription = Tab.CREATE.label) },
+                    label = { Text(Tab.CREATE.label) },
                 )
                 NavigationBarItem(
                     selected = tab == Tab.MODELS,
@@ -65,10 +78,20 @@ fun EdgeMindNav(container: AppContainer, modifier: Modifier = Modifier) {
         val contentModifier = Modifier.padding(padding)
         when (tab) {
             Tab.CHAT -> {
-                val chatViewModel: ChatViewModel = viewModel(factory = factory)
                 ChatScreen(
                     viewModel = chatViewModel,
                     onOpenModels = { tab = Tab.MODELS },
+                    modifier = contentModifier,
+                )
+            }
+            Tab.CREATE -> {
+                val createViewModel: CreateViewModel = viewModel(factory = factory)
+                CreateScreen(
+                    viewModel = createViewModel,
+                    onOpenModels = { tab = Tab.MODELS },
+                    onSaveToChat = { content, attachment ->
+                        chatViewModel.appendAssistantMessage(content, attachment)
+                    },
                     modifier = contentModifier,
                 )
             }

@@ -1,6 +1,7 @@
 package com.lwwzh.edgemind.core.data
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -119,6 +120,44 @@ class AttachmentRepository(context: Context) {
         runCatching { File(attachment.path).delete() }
     }
 
+    /**
+     * Writes a generated image (interleaved RGB from the SD engine) into
+     * attachment storage as a PNG and returns its reference, ready to attach
+     * to a chat message. The display name is sanitised like imported files.
+     */
+    suspend fun saveGeneratedImage(
+        rgb: ByteArray,
+        width: Int,
+        height: Int,
+        displayName: String,
+    ): AttachmentRef = withContext(Dispatchers.IO) {
+        require(width > 0 && height > 0 && rgb.size == width * height * 3) {
+            "Generated image has unexpected dimensions"
+        }
+        val bitmap = rgbToBitmap(rgb, width, height)
+        try {
+            val id = UUID.randomUUID().toString()
+            val safeName = sanitize(displayName).ifBlank { "generated.png" }
+            val target = File(attachmentsDir, "$id-$safeName")
+            target.outputStream().use { output ->
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    "Could not encode the generated image as PNG"
+                }
+            }
+            AttachmentRef(
+                id = id,
+                fileName = safeName,
+                mimeType = "image/png",
+                kind = AttachmentKind.IMAGE,
+                path = target.absolutePath,
+                sizeBytes = target.length(),
+                extractedText = null,
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun classify(mimeType: String, extension: String): AttachmentKind = when {
         mimeType.startsWith("image/") -> AttachmentKind.IMAGE
         mimeType.startsWith("video/") -> AttachmentKind.VIDEO
@@ -168,4 +207,16 @@ class AttachmentRepository(context: Context) {
             "rs", "swift", "sh", "yaml", "yml", "toml", "ini", "sql",
         )
     }
+}
+
+/** Converts interleaved RGB bytes (3 per pixel, row-major) to a [Bitmap]. */
+fun rgbToBitmap(rgb: ByteArray, width: Int, height: Int): Bitmap {
+    val pixels = IntArray(width * height)
+    for (i in pixels.indices) {
+        val r = rgb[i * 3].toInt() and 0xFF
+        val g = rgb[i * 3 + 1].toInt() and 0xFF
+        val b = rgb[i * 3 + 2].toInt() and 0xFF
+        pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 }

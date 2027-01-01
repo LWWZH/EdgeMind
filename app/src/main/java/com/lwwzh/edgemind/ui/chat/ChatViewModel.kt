@@ -13,6 +13,7 @@ import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.AudioModelInfo
 import com.lwwzh.edgemind.core.inference.EngineState
 import com.lwwzh.edgemind.core.inference.MediaDecoder
+import com.lwwzh.edgemind.core.inference.SdEngineState
 import com.lwwzh.edgemind.core.inference.SynthesisParams
 import com.lwwzh.edgemind.core.inference.TranscriptionParams
 import com.lwwzh.edgemind.core.model.AttachmentKind
@@ -95,14 +96,16 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
         // Re-load the previously active model once, so reopening the chat is instant.
-        // Skipped while a speech model is resident: the one-engine memory policy
-        // means loading the LLM here would unload audio out from under the user.
+        // Skipped while a speech/image model is resident: the one-engine memory
+        // policy means loading the LLM here would unload it out from under the user.
         viewModelScope.launch {
             val path = container.settingsRepository.settings.first().activeModelPath
             val audioResident = container.audioEngine.state.value is AudioEngineState.Loaded ||
                 container.audioEngine.state.value is AudioEngineState.Loading
+            val sdResident = container.sdEngine.state.value is SdEngineState.Loaded ||
+                container.sdEngine.state.value is SdEngineState.Loading
             if (!path.isNullOrBlank() && autoLoadAttemptedForPath != path && File(path).isFile &&
-                !audioResident
+                !audioResident && !sdResident
             ) {
                 autoLoadAttemptedForPath = path
                 loadModel(path, showErrors = false)
@@ -454,6 +457,25 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         stopSpeaking()
         transcriptionJob?.cancel()
         super.onCleared()
+    }
+
+    /**
+     * Appends an externally produced assistant message (e.g. an image generated
+     * on the Create tab) to the active session, creating one when needed.
+     * Mirrors how [transcribeAttachment] appends its transcript.
+     */
+    fun appendAssistantMessage(content: String, attachment: AttachmentRef) {
+        viewModelScope.launch {
+            val session = ensureSession()
+            val message = ChatMessage(
+                role = Role.ASSISTANT,
+                content = content,
+                attachments = listOf(attachment),
+            )
+            container.chatRepository.saveSession(
+                session.copy(messages = session.messages + message)
+            )
+        }
     }
 
     private suspend fun ensureSession(): ChatSession {

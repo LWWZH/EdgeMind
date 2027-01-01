@@ -97,6 +97,69 @@ data class LocalAudioModel(
     val task: AudioTask? get() = catalog?.task
 }
 
+/** Role of one file in a stable-diffusion.cpp model package. */
+enum class SdFileRole { MODEL, DIFFUSION_MODEL, CLIP_L, CLIP_G, VAE, TAESD }
+
+/** One file of a multi-component image model package. */
+data class SdFileEntry(
+    /** Path relative to the package directory. */
+    val fileName: String,
+    val url: String,
+    val sizeBytes: Long,
+    val role: SdFileRole,
+)
+
+/**
+ * One downloadable stable-diffusion.cpp model package. Packages live under
+ * `models/sd/<id>/`, like audio packages under `models/audio/<id>/`, so
+ * [ModelRepository.refreshLocalModels] (top-level `*.gguf` scan) can never
+ * mistake an image checkpoint for an LLM.
+ */
+data class SdCatalogModel(
+    val id: String,
+    val title: String,
+    val family: String,
+    val description: String,
+    val files: List<SdFileEntry>,
+    /** Model license summary shown in the UI; only permissive entries are catalogued. */
+    val license: String,
+    /** Recommended generation defaults for this checkpoint (applied on load). */
+    val defaultSteps: Int = 20,
+    val defaultCfg: Float = 7.0f,
+    val defaultSamplerWire: String = "auto",
+) {
+    val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
+
+    /** Weights file: the all-in-one checkpoint, or the diffusion model of a split package. */
+    val primaryFileName: String
+        get() = files.firstOrNull { it.role == SdFileRole.DIFFUSION_MODEL }?.fileName
+            ?: files.first { it.role == SdFileRole.MODEL }.fileName
+
+    fun isPackageComplete(presentFiles: Set<String>): Boolean =
+        files.all { it.fileName in presentFiles }
+
+    fun fileFor(role: SdFileRole): SdFileEntry? = files.firstOrNull { it.role == role }
+}
+
+/** A downloaded image model package on device, with loader-ready absolute paths. */
+data class LocalSdModel(
+    val id: String,
+    val dir: File,
+    val catalog: SdCatalogModel?,
+    val sizeBytes: Long,
+    val modelPath: String? = null,
+    val diffusionModelPath: String? = null,
+    val clipLPath: String? = null,
+    val clipGPath: String? = null,
+    val vaePath: String? = null,
+    val taesdPath: String? = null,
+) {
+    val name: String get() = catalog?.title ?: dir.name
+
+    /** Primary weights path, persisted as the active image model. */
+    val primaryPath: String get() = diffusionModelPath ?: modelPath ?: dir.absolutePath
+}
+
 sealed interface DownloadState {
     data object Idle : DownloadState
     data class Running(val downloadedBytes: Long, val totalBytes: Long) : DownloadState {
@@ -375,6 +438,135 @@ class ModelRepository(context: Context) {
         jobs[key] = job
     }
 
+    // ---- Image model packages (stable-diffusion.cpp) ----
+    //
+    // Packages live in models/sd/<id>/ subdirectories. refreshLocalModels()
+    // only scans the top level of models/ for *.gguf, so image checkpoints
+    // (safetensors, or GGUF diffusion weights) can never be listed as — or
+    // accidentally loaded as — LLMs.
+
+    val sdModelsDir: File by lazy {
+        File(modelsDir, SD_DIR_NAME).apply { mkdirs() }
+    }
+
+    private val _localSdModels = MutableStateFlow<List<LocalSdModel>>(emptyList())
+    val localSdModels: StateFlow<List<LocalSdModel>> = _localSdModels.asStateFlow()
+
+    fun sdPackageDir(catalogId: String): File = File(sdModelsDir, catalogId)
+
+    fun refreshSdModels() {
+        val dirs = sdModelsDir.listFiles { f -> f.isDirectory }
+            ?.sortedByDescending { it.lastModified() } ?: emptyList()
+        _localSdModels.value = dirs.map { dir ->
+            val catalog = SD_CATALOG.firstOrNull { it.id == dir.name }
+            val size = dir.walkTopDown().filter { it.isFile }
+                .sumOf { it.length() }
+            fun existing(fileName: String): String? =
+                File(dir, fileName).takeIf { it.isFile }?.absolutePath
+            fun byRole(role: SdFileRole): String? =
+                catalog?.fileFor(role)?.let { existing(it.fileName) }
+            // Catalog-owned packages resolve paths by role; sideloaded dirs
+            // fall back to file-name heuristics (clip_l/clip_g/vae/taesd).
+            fun byNameHint(hint: String): String? =
+                dir.walkTopDown()
+                    .firstOrNull { it.isFile && it.name.contains(hint, ignoreCase = true) }
+                    ?.absolutePath
+            val auxNames = setOf("clip_l", "clip_g", "vae", "taesd")
+            val primary = catalog?.let { existing(it.primaryFileName) }
+                ?: dir.walkTopDown().firstOrNull { file ->
+                    file.isFile &&
+                        (file.name.endsWith(".safetensors", ignoreCase = true) ||
+                            file.name.endsWith(".gguf", ignoreCase = true)) &&
+                        auxNames.none { file.name.contains(it, ignoreCase = true) }
+                }?.absolutePath
+            val isDiffusion = catalog?.fileFor(SdFileRole.DIFFUSION_MODEL) != null ||
+                (catalog == null && primary != null && auxNames.any {
+                    File(primary).name.contains(it, ignoreCase = true)
+                })
+            LocalSdModel(
+                id = dir.name,
+                dir = dir,
+                catalog = catalog,
+                sizeBytes = size,
+                modelPath = if (isDiffusion) null else primary,
+                diffusionModelPath = if (isDiffusion) primary else null,
+                clipLPath = byRole(SdFileRole.CLIP_L) ?: byNameHint("clip_l"),
+                clipGPath = byRole(SdFileRole.CLIP_G) ?: byNameHint("clip_g"),
+                vaePath = byRole(SdFileRole.VAE) ?: byNameHint("vae"),
+                taesdPath = byRole(SdFileRole.TAESD) ?: byNameHint("taesd"),
+            )
+        }
+    }
+
+    fun presentSdFiles(catalog: SdCatalogModel): Set<String> {
+        val dir = sdPackageDir(catalog.id)
+        if (!dir.isDirectory) return emptySet()
+        return catalog.files.map { it.fileName }.filter { File(dir, it).isFile }.toSet()
+    }
+
+    fun isSdDownloaded(catalog: SdCatalogModel): Boolean =
+        catalog.isPackageComplete(presentSdFiles(catalog))
+
+    /** Catalog entry whose primary weights file sits at [path], if any. */
+    fun sdCatalogForPath(path: String): SdCatalogModel? =
+        SD_CATALOG.firstOrNull { catalog ->
+            File(File(sdPackageDir(catalog.id), catalog.primaryFileName).absolutePath) == File(path)
+        }
+
+    /** Deletes a downloaded image package (caller unloads it first if resident). */
+    fun deleteSdModel(model: LocalSdModel) {
+        runCatching { model.dir.deleteRecursively() }
+        refreshSdModels()
+    }
+
+    fun downloadSdPackage(catalog: SdCatalogModel) {
+        val key = catalog.id
+        if (jobs[key]?.isActive == true) return
+        _downloads.update { it + (key to DownloadState.Idle) }
+        val job = scope.launch {
+            try {
+                val pkgDir = sdPackageDir(catalog.id).apply { mkdirs() }
+                var completedBytes = 0L
+                for (entry in catalog.files) {
+                    val target = File(pkgDir, entry.fileName)
+                    if (target.isFile && target.length() == entry.sizeBytes) {
+                        completedBytes += entry.sizeBytes
+                        continue
+                    }
+                    val base = completedBytes
+                    target.parentFile?.mkdirs()
+                    downloadFileTo(target, entry.url) { downloaded, total ->
+                        _downloads.update { state ->
+                            state + (key to DownloadState.Running(
+                                downloadedBytes = base + downloaded,
+                                totalBytes = base + total.coerceAtLeast(entry.sizeBytes),
+                            ))
+                        }
+                    }
+                    // A truncated file that happens to rename into place must
+                    // never look complete: verify the exact catalogued size.
+                    if (entry.sizeBytes > 0 && target.length() != entry.sizeBytes) {
+                        throw IOException(
+                            "Downloaded ${target.name} is incomplete " +
+                                "(${target.length()} of ${entry.sizeBytes} bytes). Resuming may fix it."
+                        )
+                    }
+                    completedBytes += target.length()
+                }
+                _downloads.update { it + (key to DownloadState.Idle) }
+                refreshSdModels()
+            } catch (e: CancellationException) {
+                _downloads.update { it + (key to DownloadState.Idle) }
+                throw e
+            } catch (e: Throwable) {
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
+            } finally {
+                jobs.remove(key)
+            }
+        }
+        jobs[key] = job
+    }
+
     private fun queryDisplayName(uri: Uri): String? {
         return try {
             appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -392,6 +584,7 @@ class ModelRepository(context: Context) {
     companion object {
         private const val MODELS_DIR_NAME = "models"
         private const val AUDIO_DIR_NAME = "audio"
+        private const val SD_DIR_NAME = "sd"
 
         /**
          * Curated catalog, grouped by family. Q4_K_M weights from Unsloth GGUF
@@ -625,6 +818,38 @@ class ModelRepository(context: Context) {
                     ),
                 ),
                 license = "CC-BY-4.0 (kyutai/pocket-tts); attribution required",
+            ),
+        )
+
+        /**
+         * Curated stable-diffusion.cpp packages. v1 ships one phone-feasible
+         * checkpoint class: Stable Diffusion v1.5 as an all-in-one safetensors
+         * (diffusion + CLIP text encoder + VAE in a single file, loaded via
+         * `model_path`). The size is the exact byte size from the Hugging Face
+         * listing. Larger SDXL/FLUX-class checkpoints stay out of the catalog
+         * until on-device measurements show they fit the memory budget.
+         */
+        val SD_CATALOG: List<SdCatalogModel> = listOf(
+            SdCatalogModel(
+                id = "sd15-pruned-emaonly",
+                title = "Stable Diffusion v1.5",
+                family = "Stable Diffusion 1.5",
+                description = "Text-to-image at 512×512 on CPU. The classic SD1.5 " +
+                    "checkpoint (diffusion, text encoder and VAE in one file). " +
+                    "Image generation takes minutes per picture; keep the charger handy.",
+                files = listOf(
+                    SdFileEntry(
+                        fileName = "v1-5-pruned-emaonly.safetensors",
+                        url = "https://huggingface.co/stable-diffusion-v1-5/" +
+                            "stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors",
+                        sizeBytes = 4_265_146_304L,
+                        role = SdFileRole.MODEL,
+                    ),
+                ),
+                license = "CreativeML Open RAIL-M (stable-diffusion-v1-5/stable-diffusion-v1-5)",
+                defaultSteps = 20,
+                defaultCfg = 7.0f,
+                defaultSamplerWire = "euler_a",
             ),
         )
     }

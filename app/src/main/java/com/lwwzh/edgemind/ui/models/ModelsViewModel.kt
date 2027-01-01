@@ -6,13 +6,17 @@ import androidx.lifecycle.viewModelScope
 import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
+import com.lwwzh.edgemind.core.inference.SdEngineState
+import com.lwwzh.edgemind.core.inference.SdModelSpec
 import com.lwwzh.edgemind.core.models.AudioCatalogModel
 import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.CatalogModel
 import com.lwwzh.edgemind.core.models.DownloadState
 import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
+import com.lwwzh.edgemind.core.models.LocalSdModel
 import com.lwwzh.edgemind.core.models.ModelRepository
+import com.lwwzh.edgemind.core.models.SdCatalogModel
 import com.lwwzh.edgemind.di.AppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,11 +29,14 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     val localModels: StateFlow<List<LocalModel>> = container.modelRepository.localModels
     val localAudioModels: StateFlow<List<LocalAudioModel>> = container.modelRepository.localAudioModels
+    val localSdModels: StateFlow<List<LocalSdModel>> = container.modelRepository.localSdModels
     val downloads: StateFlow<Map<String, DownloadState>> = container.modelRepository.downloads
     val engineState: StateFlow<EngineState> = container.llmEngine.state
     val audioEngineState: StateFlow<AudioEngineState> = container.audioEngine.state
+    val sdEngineState: StateFlow<SdEngineState> = container.sdEngine.state
 
     val audioCatalog: List<AudioCatalogModel> = ModelRepository.AUDIO_CATALOG
+    val sdCatalog: List<SdCatalogModel> = ModelRepository.SD_CATALOG
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -45,6 +52,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
     init {
         container.modelRepository.refreshLocalModels()
         container.modelRepository.refreshAudioModels()
+        container.modelRepository.refreshSdModels()
     }
 
     fun download(model: CatalogModel) = container.modelRepository.download(model)
@@ -163,6 +171,64 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun downloadSd(catalog: SdCatalogModel) =
+        container.modelRepository.downloadSdPackage(catalog)
+
+    fun cancelSdDownload(catalogId: String) = container.modelRepository.cancelDownload(catalogId)
+
+    fun isSdDownloaded(catalog: SdCatalogModel): Boolean =
+        container.modelRepository.isSdDownloaded(catalog)
+
+    fun loadSdModel(model: LocalSdModel) {
+        viewModelScope.launch {
+            try {
+                val current = settings.value
+                // Coordinator unloads any resident LLM/audio model first (memory policy).
+                container.loadSdModel(model.toSpec(), current.threadCount)
+                container.settingsRepository.update { settings ->
+                    var next = settings.copy(activeSdModelPath = model.primaryPath)
+                    // Apply the checkpoint's recommended defaults for the Create tab.
+                    model.catalog?.let { catalog ->
+                        next = next.copy(
+                            sdSteps = catalog.defaultSteps,
+                            sdCfg = catalog.defaultCfg,
+                            sdSampler = catalog.defaultSamplerWire,
+                        )
+                    }
+                    next
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _errorMessage.value = e.message ?: "Could not load the image model"
+            }
+        }
+    }
+
+    fun unloadSdModel(model: LocalSdModel) {
+        viewModelScope.launch {
+            container.sdEngine.unloadModel()
+            container.settingsRepository.update { settings ->
+                if (settings.activeSdModelPath == model.primaryPath)
+                    settings.copy(activeSdModelPath = null) else settings
+            }
+        }
+    }
+
+    fun deleteSdModel(model: LocalSdModel) {
+        val loaded = sdEngineState.value as? SdEngineState.Loaded
+        viewModelScope.launch {
+            if (loaded?.modelPath == model.primaryPath) {
+                container.sdEngine.unloadModel()
+                container.settingsRepository.update { settings ->
+                    if (settings.activeSdModelPath == model.primaryPath)
+                        settings.copy(activeSdModelPath = null) else settings
+                }
+            }
+            container.modelRepository.deleteSdModel(model)
+        }
+    }
+
     fun deleteAudioModel(model: LocalAudioModel) {
         val loaded = audioEngineState.value as? AudioEngineState.Loaded
         viewModelScope.launch {
@@ -183,3 +249,13 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
         _errorMessage.value = null
     }
 }
+
+/** Loader-ready spec for a downloaded image package. */
+fun LocalSdModel.toSpec(): SdModelSpec = SdModelSpec(
+    modelPath = modelPath,
+    diffusionModelPath = diffusionModelPath,
+    clipLPath = clipLPath,
+    clipGPath = clipGPath,
+    vaePath = vaePath,
+    taesdPath = taesdPath,
+)
