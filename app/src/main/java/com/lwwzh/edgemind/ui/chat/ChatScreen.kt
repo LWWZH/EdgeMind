@@ -99,6 +99,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -135,12 +138,6 @@ private fun LazyListState.isAtBottom(): Boolean {
     return last.index == info.totalItemsCount - 1 &&
         (last.offset + last.size) <= info.viewportEndOffset + 32
 }
-
-private val SUGGESTIONS = listOf(
-    "Explain on-device AI in three sentences",
-    "Write a haiku about a mountain in autumn",
-    "Give me a five-day study plan for learning Kotlin",
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -264,7 +261,7 @@ fun ChatScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { showSessions = true }) {
-                        Icon(Icons.Filled.History, contentDescription = "Chat history")
+                        Icon(Icons.Filled.History, contentDescription = stringResource(R.string.chat_history))
                     }
                 },
                 title = {
@@ -276,17 +273,17 @@ fun ChatScreen(
                             MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         is EngineState.Loading -> Triple(
-                            "Loading model...",
+                            stringResource(R.string.chat_model_loading_pill),
                             MaterialTheme.colorScheme.surfaceContainerHigh,
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         is EngineState.Error -> Triple(
-                            "Model error",
+                            stringResource(R.string.chat_model_error_pill),
                             MaterialTheme.colorScheme.errorContainer,
                             MaterialTheme.colorScheme.onErrorContainer,
                         )
                         else -> Triple(
-                            "No model loaded",
+                            stringResource(R.string.chat_no_model_loaded),
                             MaterialTheme.colorScheme.surfaceContainerHigh,
                             MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -317,7 +314,7 @@ fun ChatScreen(
                             )
                             Icon(
                                 Icons.Filled.ArrowDropDown,
-                                contentDescription = "Switch model",
+                                contentDescription = stringResource(R.string.chat_switch_model_cd),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -325,15 +322,15 @@ fun ChatScreen(
                 },
                 actions = {
                     FilledTonalIconButton(onClick = { viewModel.newChat() }) {
-                        Icon(Icons.Filled.Add, contentDescription = "New chat")
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.chat_new_chat_cd))
                     }
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Chat options")
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.chat_options_cd))
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                             DropdownMenuItem(
-                                text = { Text("Regenerate last reply") },
+                                text = { Text(stringResource(R.string.chat_regenerate_last_reply)) },
                                 enabled = !isGenerating && session?.messages?.any { it.role == Role.USER } == true,
                                 leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                                 onClick = {
@@ -343,7 +340,7 @@ fun ChatScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Clear chat") },
+                                text = { Text(stringResource(R.string.chat_clear_chat)) },
                                 enabled = !isGenerating && !session?.messages.isNullOrEmpty(),
                                 onClick = {
                                     menuExpanded = false
@@ -352,7 +349,7 @@ fun ChatScreen(
                             )
                             if (loaded != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Unload model") },
+                                    text = { Text(stringResource(R.string.chat_unload_model)) },
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.unloadModel()
@@ -385,12 +382,12 @@ fun ChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Load a model to start chatting.",
+                                text = stringResource(R.string.chat_load_model_to_start),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextButton(onClick = onOpenModels) {
-                                Text("Go to Models")
+                                Text(stringResource(R.string.common_go_to_models))
                             }
                         }
                     }
@@ -414,7 +411,7 @@ fun ChatScreen(
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "Importing...",
+                                        stringResource(R.string.chat_importing),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -441,7 +438,7 @@ fun ChatScreen(
                             ) {
                                 Icon(
                                     Icons.Filled.AttachFile,
-                                    contentDescription = "Attach file",
+                                    contentDescription = stringResource(R.string.chat_attach_file_cd),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -463,7 +460,7 @@ fun ChatScreen(
                                     Box {
                                         if (input.isEmpty()) {
                                             Text(
-                                                text = "Message EdgeMind...",
+                                                text = stringResource(R.string.chat_message_hint),
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -482,7 +479,7 @@ fun ChatScreen(
                                     ),
                                     modifier = Modifier.size(40.dp),
                                 ) {
-                                    Icon(Icons.Filled.Stop, contentDescription = "Stop generating")
+                                    Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.chat_stop_generating_cd))
                                 }
                             } else {
                                 FilledIconButton(
@@ -495,7 +492,7 @@ fun ChatScreen(
                                     ),
                                     modifier = Modifier.size(40.dp),
                                 ) {
-                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Send")
+                                    Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.chat_send_cd))
                                 }
                             }
                         }
@@ -580,7 +577,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Regenerate")
+                                    Text(stringResource(R.string.chat_regenerate))
                                 }
                             }
                         }
@@ -592,12 +589,12 @@ fun ChatScreen(
                 val loadingPath = (engineState as? EngineState.Loading)?.modelPath
                 AlertDialog(
                     onDismissRequest = {},
-                    title = { Text("Loading model") },
+                    title = { Text(stringResource(R.string.chat_loading_model_title)) },
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator()
                             Spacer(Modifier.width(16.dp))
-                            Text(loadingPath?.let { File(it).name } ?: "Please wait...")
+                            Text(loadingPath?.let { File(it).name } ?: stringResource(R.string.chat_please_wait))
                         }
                     },
                     confirmButton = {},
@@ -609,10 +606,10 @@ fun ChatScreen(
     if (showSessions) {
         AlertDialog(
             onDismissRequest = { showSessions = false },
-            title = { Text("Chat history") },
+            title = { Text(stringResource(R.string.chat_history)) },
             text = {
                 if (sessions.isEmpty()) {
-                    Text("No saved chats yet.")
+                    Text(stringResource(R.string.chat_no_saved_chats))
                 } else {
                     LazyColumn(modifier = Modifier.height(360.dp)) {
                         items(sessions, key = { it.id }) { item ->
@@ -653,7 +650,7 @@ fun ChatScreen(
                                     onClick = { viewModel.deleteSession(item.id) },
                                     enabled = !isGenerating,
                                 ) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete chat")
+                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.chat_delete_cd))
                                 }
                             }
                         }
@@ -661,7 +658,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showSessions = false }) { Text("Close") }
+                TextButton(onClick = { showSessions = false }) { Text(stringResource(R.string.common_close)) }
             },
         )
     }
@@ -758,7 +755,7 @@ private fun PendingAttachmentChip(attachment: AttachmentRef, onRemove: () -> Uni
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Icon(Icons.Filled.Close, contentDescription = "Remove attachment", modifier = Modifier.size(14.dp))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.chat_remove_attachment_cd), modifier = Modifier.size(14.dp))
             }
         }
     } else {
@@ -781,7 +778,7 @@ private fun PendingAttachmentChip(attachment: AttachmentRef, onRemove: () -> Uni
                     modifier = Modifier.widthIn(max = 160.dp),
                 )
                 IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Remove attachment", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.chat_remove_attachment_cd), modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -889,7 +886,7 @@ private fun VideoThumbnail(attachment: AttachmentRef, modifier: Modifier = Modif
             modifier = Modifier.size(44.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Video attachment")
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.chat_video_attachment_cd))
             }
         }
     }
@@ -902,12 +899,12 @@ private fun attachmentKindIcon(kind: AttachmentKind): ImageVector = when (kind) 
     else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
 
-private fun attachmentKindLabel(kind: AttachmentKind): String = when (kind) {
-    AttachmentKind.TEXT -> "Text file"
-    AttachmentKind.AUDIO -> "Audio"
-    AttachmentKind.VIDEO -> "Video"
-    AttachmentKind.IMAGE -> "Image"
-    AttachmentKind.FILE -> "File"
+private fun attachmentKindLabel(kind: AttachmentKind): Int = when (kind) {
+    AttachmentKind.TEXT -> R.string.kind_text_file
+    AttachmentKind.AUDIO -> R.string.kind_audio
+    AttachmentKind.VIDEO -> R.string.kind_video
+    AttachmentKind.IMAGE -> R.string.kind_image
+    AttachmentKind.FILE -> R.string.kind_file
 }
 
 @Composable
@@ -937,8 +934,11 @@ private fun AttachmentFileRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${attachmentKindLabel(attachment.kind)} · " +
+                    text = stringResource(
+                        R.string.chat_attachment_meta,
+                        stringResource(attachmentKindLabel(attachment.kind)),
                         formatBytes(attachment.sizeBytes),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -990,6 +990,7 @@ private fun MessageBubble(
 ) {
     val isUser = message.role == Role.USER
     val context = LocalContext.current
+    val clipboardLabel = stringResource(R.string.chat_clipboard_label)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -1046,7 +1047,7 @@ private fun MessageBubble(
                                                 IconButton(onClick = { transcribe(attachment) }) {
                                                     Icon(
                                                         Icons.Filled.RecordVoiceOver,
-                                                        contentDescription = "Transcribe audio",
+                                                        contentDescription = stringResource(R.string.chat_transcribe_audio_cd),
                                                         modifier = Modifier.size(20.dp),
                                                     )
                                                 }
@@ -1069,7 +1070,7 @@ private fun MessageBubble(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         isStreaming && message.content.isEmpty() -> Text(
-                            text = "Thinking...",
+                            text = stringResource(R.string.chat_thinking),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         isStreaming -> StreamingMarkdownMessage(message.content)
@@ -1081,12 +1082,17 @@ private fun MessageBubble(
                         modifier = Modifier.padding(top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val meta = buildList {
-                            message.tokensPerSecond?.let {
-                                add(String.format(Locale.US, "%.1f tok/s", it))
-                            }
-                            message.generatedTokens?.let { add("$it tokens") }
-                        }.joinToString(" · ")
+                        val tokensPerSecondText = message.tokensPerSecond?.let {
+                            stringResource(
+                                R.string.chat_tokens_per_second,
+                                String.format(Locale.US, "%.1f", it),
+                            )
+                        }
+                        val generatedTokensText = message.generatedTokens?.let {
+                            pluralStringResource(R.plurals.chat_generated_tokens, it, it)
+                        }
+                        val meta = listOfNotNull(tokensPerSecondText, generatedTokensText)
+                            .joinToString(" · ")
                         if (meta.isNotEmpty()) {
                             Text(
                                 text = meta,
@@ -1100,14 +1106,14 @@ private fun MessageBubble(
                                 val clipboardManager =
                                     context.getSystemService(android.content.ClipboardManager::class.java)
                                 clipboardManager?.setPrimaryClip(
-                                    android.content.ClipData.newPlainText("EdgeMind reply", message.content)
+                                    android.content.ClipData.newPlainText(clipboardLabel, message.content)
                                 )
                             },
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
                                 Icons.Filled.ContentCopy,
-                                contentDescription = "Copy reply",
+                                contentDescription = stringResource(R.string.chat_copy_reply_cd),
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -1119,9 +1125,9 @@ private fun MessageBubble(
                                 Icon(
                                     if (isSpeaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = if (isSpeaking) {
-                                        "Stop reading aloud"
+                                        stringResource(R.string.chat_stop_reading_aloud_cd)
                                     } else {
-                                        "Read reply aloud"
+                                        stringResource(R.string.chat_read_reply_aloud_cd)
                                     },
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -1155,20 +1161,20 @@ private fun EmptyChatState(
                     R.drawable.logo_standard
                 }
             ),
-            contentDescription = "EdgeMind logo",
+            contentDescription = stringResource(R.string.chat_edgemind_logo_cd),
             modifier = Modifier.size(96.dp),
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = if (modelLoaded) "Ask anything" else "No model loaded",
+            text = if (modelLoaded) stringResource(R.string.chat_empty_ask_anything) else stringResource(R.string.chat_no_model_loaded),
             style = MaterialTheme.typography.headlineSmall,
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = if (modelLoaded) {
-                "Everything runs on-device with llama.cpp. Nothing leaves your phone."
+                stringResource(R.string.chat_empty_runs_on_device)
             } else {
-                "Download a GGUF model or import one from your device, then load it to start chatting fully on-device."
+                stringResource(R.string.chat_empty_download_model)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1176,11 +1182,11 @@ private fun EmptyChatState(
         if (!modelLoaded) {
             Spacer(Modifier.height(20.dp))
             OutlinedButton(onClick = onOpenModels) {
-                Text("Go to Models")
+                Text(stringResource(R.string.common_go_to_models))
             }
         } else {
             Spacer(Modifier.height(20.dp))
-            SUGGESTIONS.forEach { suggestion ->
+            stringArrayResource(R.array.chat_suggestions).forEach { suggestion ->
                 OutlinedButton(
                     onClick = { onSuggestion(suggestion) },
                     modifier = Modifier

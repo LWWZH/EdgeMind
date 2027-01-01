@@ -1,5 +1,7 @@
 package com.lwwzh.edgemind.core.inference
 
+import androidx.annotation.StringRes
+import com.lwwzh.edgemind.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -8,14 +10,14 @@ import kotlinx.coroutines.flow.StateFlow
  * (see `docs/guides/sampling.md` upstream). The wire values are passed
  * verbatim to the native `sample.method` option.
  */
-enum class SdSampler(val wire: String, val label: String) {
-    AUTO("auto", "Auto"),
-    EULER_A("euler_a", "Euler ancestral"),
-    EULER("euler", "Euler"),
-    HEUN("heun", "Heun"),
-    DPM_PP_2M("dpm++2m", "DPM++ 2M"),
-    DDIM_TRAILING("ddim_trailing", "DDIM trailing"),
-    LCM("lcm", "LCM");
+enum class SdSampler(val wire: String, @StringRes val labelRes: Int) {
+    AUTO("auto", R.string.sampler_auto),
+    EULER_A("euler_a", R.string.sampler_euler_ancestral),
+    EULER("euler", R.string.sampler_euler),
+    HEUN("heun", R.string.sampler_heun),
+    DPM_PP_2M("dpm++2m", R.string.sampler_dpm_pp_2m),
+    DDIM_TRAILING("ddim_trailing", R.string.sampler_ddim_trailing),
+    LCM("lcm", R.string.sampler_lcm);
 
     companion object {
         fun fromWire(value: String?): SdSampler =

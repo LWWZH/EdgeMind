@@ -41,10 +41,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.inference.SdEngineState
 import com.lwwzh.edgemind.core.inference.SdGenerationRequest
 import com.lwwzh.edgemind.core.inference.SdSampler
@@ -90,13 +93,14 @@ fun CreateScreen(
     val selectedModel by viewModel.selectedModel.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+    val shareImageTitle = stringResource(R.string.create_share_image_title)
 
     Scaffold(
         modifier = modifier,
         // Root Scaffold in EdgeMindNav already applies window insets once.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(title = { Text("Create") }, windowInsets = WindowInsets(0, 0, 0, 0))
+            TopAppBar(title = { Text(stringResource(R.string.nav_create)) }, windowInsets = WindowInsets(0, 0, 0, 0))
         },
     ) { padding ->
         Column(
@@ -115,14 +119,14 @@ fun CreateScreen(
                         Icon(Icons.Filled.Image, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            text = selectedModel?.name ?: "No image model selected",
+                            text = selectedModel?.name ?: stringResource(R.string.create_no_image_model_selected),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         if (loaded != null) {
                             Spacer(Modifier.size(8.dp))
                             Icon(
                                 Icons.Filled.CheckCircle,
-                                contentDescription = "Loaded",
+                                contentDescription = stringResource(R.string.create_loaded_cd),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -132,12 +136,11 @@ fun CreateScreen(
                     Text(
                         text = when {
                             loaded != null ->
-                                "Ready. Generating runs entirely on this device; " +
-                                    "the chat/speech model is unloaded while images are active."
+                                stringResource(R.string.create_status_ready)
                             selectedModel != null ->
-                                "Downloaded. Tap Generate to load it (this unloads the chat model)."
+                                stringResource(R.string.create_status_downloaded)
                             else ->
-                                "Download an image model under Models → Image models, then tap Load."
+                                stringResource(R.string.create_status_no_model)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -152,7 +155,7 @@ fun CreateScreen(
                     }
                     if (selectedModel == null) {
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = onOpenModels) { Text("Open Models") }
+                        OutlinedButton(onClick = onOpenModels) { Text(stringResource(R.string.common_open_models)) }
                     }
                 }
             }
@@ -161,21 +164,21 @@ fun CreateScreen(
             OutlinedTextField(
                 value = prompt,
                 onValueChange = viewModel::onPromptChange,
-                label = { Text("Prompt") },
-                placeholder = { Text("A small house with a red roof, watercolour") },
+                label = { Text(stringResource(R.string.create_prompt_label)) },
+                placeholder = { Text(stringResource(R.string.create_prompt_placeholder)) },
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = negativePrompt,
                 onValueChange = viewModel::onNegativePromptChange,
-                label = { Text("Negative prompt (optional)") },
-                placeholder = { Text("blurry, deformed, watermark") },
+                label = { Text(stringResource(R.string.create_negative_prompt_label)) },
+                placeholder = { Text(stringResource(R.string.create_negative_prompt_placeholder)) },
                 modifier = Modifier.fillMaxWidth(),
             )
 
             // ---- Size presets ----
-            Text("Size", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.create_size_label), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SIZE_PRESETS.forEach { preset ->
                     FilterChip(
@@ -188,7 +191,7 @@ fun CreateScreen(
 
             // ---- Steps / CFG ----
             Text(
-                text = "Steps: $steps",
+                text = stringResource(R.string.create_steps_label, steps),
                 style = MaterialTheme.typography.titleSmall,
             )
             Slider(
@@ -198,7 +201,10 @@ fun CreateScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = String.format(Locale.US, "CFG scale: %.1f", cfg),
+                text = stringResource(
+                    R.string.create_cfg_scale_label,
+                    String.format(Locale.US, "%.1f", cfg),
+                ),
                 style = MaterialTheme.typography.titleSmall,
             )
             Slider(
@@ -209,13 +215,13 @@ fun CreateScreen(
             )
 
             // ---- Sampler ----
-            Text("Sampler", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.create_sampler_label), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SdSampler.entries.forEach { option ->
                     FilterChip(
                         selected = sampler == option,
                         onClick = { viewModel.onSamplerChange(option) },
-                        label = { Text(option.label) },
+                        label = { Text(stringResource(option.labelRes)) },
                     )
                 }
             }
@@ -224,7 +230,7 @@ fun CreateScreen(
             OutlinedTextField(
                 value = seedText,
                 onValueChange = viewModel::onSeedChange,
-                label = { Text("Seed (blank = random)") },
+                label = { Text(stringResource(R.string.create_seed_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -246,19 +252,18 @@ fun CreateScreen(
                 )
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
-                        text = progressLabel ?: "Generating…",
+                        text = progressLabel ?: stringResource(R.string.create_generating),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedButton(onClick = viewModel::cancelGeneration) {
                         Icon(Icons.Filled.Stop, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Cancel")
+                        Text(stringResource(R.string.common_cancel))
                     }
                 }
                 Text(
-                    text = "Generation can take minutes on CPU. Keep the app in the " +
-                        "foreground and the charger connected.",
+                    text = stringResource(R.string.create_cpu_warning),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -268,7 +273,7 @@ fun CreateScreen(
                     enabled = prompt.isNotBlank() && selectedModel != null,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Generate image")
+                    Text(stringResource(R.string.create_generate_button))
                 }
             }
 
@@ -278,15 +283,24 @@ fun CreateScreen(
             if (bitmap != null && image != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "Generated image: ${image.request.prompt}",
+                    contentDescription = stringResource(R.string.create_generated_image_cd, image.request.prompt),
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(image.width.toFloat() / image.height.toFloat()),
                 )
                 Text(
-                    text = "${image.width} × ${image.height} · ${image.request.steps} steps · " +
-                        String.format(Locale.US, "CFG %.1f", image.request.cfgScale) +
-                        " · seed ${image.seed} · ${image.request.sampler.label}",
+                    text = stringResource(
+                        R.string.create_result_metadata,
+                        image.width,
+                        image.height,
+                        pluralStringResource(R.plurals.create_steps, image.request.steps, image.request.steps),
+                        stringResource(
+                            R.string.create_cfg_value,
+                            String.format(Locale.US, "%.1f", image.request.cfgScale),
+                        ),
+                        image.seed,
+                        stringResource(image.request.sampler.labelRes),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -295,7 +309,7 @@ fun CreateScreen(
                         onClick = { viewModel.saveToChat(onSaveToChat) },
                         enabled = savedRef != null && !savedToChat && !isGenerating,
                     ) {
-                        Text(if (savedToChat) "Saved to chat" else "Save to chat")
+                        Text(if (savedToChat) stringResource(R.string.create_saved_to_chat) else stringResource(R.string.create_save_to_chat))
                     }
                     OutlinedButton(
                         onClick = {
@@ -311,14 +325,14 @@ fun CreateScreen(
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(
-                                Intent.createChooser(intent, "Share image")
+                                Intent.createChooser(intent, shareImageTitle)
                             )
                         },
                         enabled = savedRef != null && !isGenerating,
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Share")
+                        Text(stringResource(R.string.common_share))
                     }
                 }
                 OutlinedButton(
@@ -326,7 +340,7 @@ fun CreateScreen(
                     enabled = !isGenerating,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Regenerate (same seed)")
+                    Text(stringResource(R.string.create_regenerate_same_seed))
                 }
             }
         }

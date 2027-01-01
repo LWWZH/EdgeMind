@@ -3,6 +3,8 @@ package com.lwwzh.edgemind.ui.models
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
@@ -26,6 +28,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ModelsViewModel(private val container: AppContainer) : ViewModel() {
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        container.appContext.getString(id, *args)
 
     val localModels: StateFlow<List<LocalModel>> = container.modelRepository.localModels
     val localAudioModels: StateFlow<List<LocalAudioModel>> = container.modelRepository.localAudioModels
@@ -82,7 +87,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Could not load the model"
+                _errorMessage.value = e.message ?: str(R.string.error_could_not_load_model)
             }
         }
     }
@@ -113,12 +118,12 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
             try {
                 val file = container.modelRepository.importFromUri(uri)
                 if (!file.name.endsWith(".gguf", ignoreCase = true)) {
-                    _errorMessage.value = "That file does not look like a GGUF model (.gguf expected)."
+                    _errorMessage.value = str(R.string.error_gguf_expected)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Import failed"
+                _errorMessage.value = e.message ?: str(R.string.error_import_failed)
             } finally {
                 _importing.value = false
             }
@@ -149,7 +154,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Could not load the speech model"
+                _errorMessage.value = e.message ?: str(R.string.error_could_not_load_speech_model)
             }
         }
     }
@@ -200,7 +205,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Could not load the image model"
+                _errorMessage.value = e.message ?: str(R.string.error_could_not_load_image_model)
             }
         }
     }

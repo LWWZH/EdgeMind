@@ -47,9 +47,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
 import com.lwwzh.edgemind.core.inference.SdEngineState
@@ -112,7 +115,7 @@ fun ModelsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(title = { Text("Models") }, windowInsets = WindowInsets(0, 0, 0, 0))
+            TopAppBar(title = { Text(stringResource(R.string.nav_models)) }, windowInsets = WindowInsets(0, 0, 0, 0))
         },
     ) { padding ->
         LazyColumn(
@@ -134,14 +137,11 @@ fun ModelsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Memory, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("On-device GGUF models", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.models_intro_title), style = MaterialTheme.typography.titleMedium)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "Models are stored in app storage on this device and run locally " +
-                                "with llama.cpp (CPU). Multimodal models can also download a vision " +
-                                "projector to see images, video frames, and audio you attach. " +
-                                "A 3B model needs roughly 4 GB of free RAM.",
+                            text = stringResource(R.string.models_intro_body),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (isLoading) {
@@ -150,7 +150,7 @@ fun ModelsScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(
-                                    text = "Loading ${File((engineState as EngineState.Loading).modelPath).name}...",
+                                    text = stringResource(R.string.models_loading_file, File((engineState as EngineState.Loading).modelPath).name),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -161,7 +161,7 @@ fun ModelsScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(
-                                    text = "Loading ${File((audioEngineState as AudioEngineState.Loading).modelPath).name}...",
+                                    text = stringResource(R.string.models_loading_file, File((audioEngineState as AudioEngineState.Loading).modelPath).name),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -172,7 +172,7 @@ fun ModelsScreen(
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.size(8.dp))
                                 Text(
-                                    text = "Loading ${File((sdEngineState as SdEngineState.Loading).modelPath).name}...",
+                                    text = stringResource(R.string.models_loading_file, File((sdEngineState as SdEngineState.Loading).modelPath).name),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -182,13 +182,13 @@ fun ModelsScreen(
             }
 
             item(key = "downloaded-header") {
-                Text("Downloaded", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.models_downloaded_header), style = MaterialTheme.typography.titleMedium)
             }
 
             if (localModels.isEmpty()) {
                 item(key = "downloaded-empty") {
                     Text(
-                        text = "No models on this device yet. Download one below or import a .gguf file.",
+                        text = stringResource(R.string.models_empty_downloaded),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -215,21 +215,25 @@ fun ModelsScreen(
                                 if (isLoaded) {
                                     AssistChip(
                                         onClick = {},
-                                        label = { Text("Loaded") },
+                                        label = { Text(stringResource(R.string.common_loaded)) },
                                         leadingIcon = {
                                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                         },
                                     )
                                 }
                                 IconButton(onClick = { confirmDelete = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete model")
+                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_model_cd))
                                 }
                             }
                             if (loaded?.info != null && isLoaded) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "${loaded.info.description} · ${formatParamCount(loaded.info.paramCount)} · " +
-                                        "ctx ${loaded.info.contextSize}",
+                                    text = stringResource(
+                                        R.string.models_loaded_info,
+                                        loaded.info.description,
+                                        formatParamCount(loaded.info.paramCount),
+                                        loaded.info.contextSize,
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -238,14 +242,14 @@ fun ModelsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (isLoaded) {
                                     OutlinedButton(onClick = { viewModel.unloadModel() }) {
-                                        Text("Unload")
+                                        Text(stringResource(R.string.common_unload))
                                     }
                                 } else {
                                     Button(
                                         onClick = { viewModel.loadModel(model) },
                                         enabled = !isLoading,
                                     ) {
-                                        Text(if (isLoading) "Loading..." else "Load")
+                                        Text(if (isLoading) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
                                     }
                                 }
                             }
@@ -256,7 +260,7 @@ fun ModelsScreen(
 
             if (localAudioModels.isNotEmpty()) {
                 item(key = "audio-downloaded-header") {
-                    Text("Speech models on device", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.models_speech_on_device_header), style = MaterialTheme.typography.titleMedium)
                 }
 
                 items(localAudioModels, key = { "audio-${it.path}" }) { model ->
@@ -272,9 +276,12 @@ fun ModelsScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${model.task?.name ?: "Speech"} · " +
-                                            "${model.family ?: "audio.cpp"} · " +
+                                        text = stringResource(
+                                            R.string.models_local_speech_meta,
+                                            model.task?.name ?: stringResource(R.string.models_speech_fallback_task),
+                                            model.family ?: "audio.cpp",
                                             formatBytes(model.sizeBytes),
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -289,36 +296,35 @@ fun ModelsScreen(
                                 if (isAudioLoaded) {
                                     AssistChip(
                                         onClick = {},
-                                        label = { Text("Loaded") },
+                                        label = { Text(stringResource(R.string.common_loaded)) },
                                         leadingIcon = {
                                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                         },
                                     )
                                 }
                                 IconButton(onClick = { confirmDeleteAudio = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete speech model")
+                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_speech_model_cd))
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (isAudioLoaded) {
                                     OutlinedButton(onClick = { viewModel.unloadAudioModel(model) }) {
-                                        Text("Unload")
+                                        Text(stringResource(R.string.common_unload))
                                     }
                                 } else {
                                     Button(
                                         onClick = { viewModel.loadAudioModel(model) },
                                         enabled = !isLoadingAudio,
                                     ) {
-                                        Text(if (isLoadingAudio) "Loading..." else "Load")
+                                        Text(if (isLoadingAudio) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
                                     }
                                 }
                             }
                             if (isAudioLoaded) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "The chat model was unloaded to free memory. " +
-                                        "Reload it from above when you want to chat again.",
+                                    text = stringResource(R.string.models_audio_loaded_note),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -330,7 +336,7 @@ fun ModelsScreen(
 
             if (localSdModels.isNotEmpty()) {
                 item(key = "sd-downloaded-header") {
-                    Text("Image models on device", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.models_image_on_device_header), style = MaterialTheme.typography.titleMedium)
                 }
 
                 items(localSdModels, key = { "sd-${it.primaryPath}" }) { model ->
@@ -346,8 +352,11 @@ fun ModelsScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${model.catalog?.family ?: "stable-diffusion.cpp"} · " +
+                                        text = stringResource(
+                                            R.string.models_local_sd_meta,
+                                            model.catalog?.family ?: "stable-diffusion.cpp",
                                             formatBytes(model.sizeBytes),
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -362,36 +371,35 @@ fun ModelsScreen(
                                 if (isSdLoaded) {
                                     AssistChip(
                                         onClick = {},
-                                        label = { Text("Loaded") },
+                                        label = { Text(stringResource(R.string.common_loaded)) },
                                         leadingIcon = {
                                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                                         },
                                     )
                                 }
                                 IconButton(onClick = { confirmDeleteSd = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete image model")
+                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_image_model_cd))
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (isSdLoaded) {
                                     OutlinedButton(onClick = { viewModel.unloadSdModel(model) }) {
-                                        Text("Unload")
+                                        Text(stringResource(R.string.common_unload))
                                     }
                                 } else {
                                     Button(
                                         onClick = { viewModel.loadSdModel(model) },
                                         enabled = !isLoadingSd,
                                     ) {
-                                        Text(if (isLoadingSd) "Loading..." else "Load")
+                                        Text(if (isLoadingSd) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
                                     }
                                 }
                             }
                             if (isSdLoaded) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "The chat model was unloaded to free memory. " +
-                                        "Generate images from the Create tab.",
+                                    text = stringResource(R.string.models_sd_loaded_note),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -409,7 +417,7 @@ fun ModelsScreen(
                 ) {
                     Icon(Icons.Filled.FolderOpen, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text(if (importing) "Importing..." else "Import .gguf from device")
+                    Text(if (importing) stringResource(R.string.models_importing) else stringResource(R.string.models_import_button))
                 }
                 if (importing) {
                     Spacer(Modifier.height(8.dp))
@@ -419,7 +427,7 @@ fun ModelsScreen(
 
             item(key = "catalog-header") {
                 Spacer(Modifier.height(4.dp))
-                Text("Available to download", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.models_available_header), style = MaterialTheme.typography.titleMedium)
             }
 
             viewModel.catalog.groupBy { it.family }.forEach { (family, models) ->
@@ -449,11 +457,10 @@ fun ModelsScreen(
 
             item(key = "audio-catalog-header") {
                 Spacer(Modifier.height(4.dp))
-                Text("Speech models to download", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.models_speech_download_header), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "On-device speech via audio.cpp. Only one heavy engine " +
-                        "(chat or speech) stays loaded at a time; loading one unloads the other.",
+                    text = stringResource(R.string.models_speech_download_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -462,7 +469,7 @@ fun ModelsScreen(
             viewModel.audioCatalog.groupBy { it.task }.forEach { (task, models) ->
                 item(key = "audio-family-$task") {
                     Text(
-                        text = if (task == AudioTask.ASR) "Transcription (ASR)" else "Speech (TTS)",
+                        text = if (task == AudioTask.ASR) stringResource(R.string.models_task_asr_header) else stringResource(R.string.models_task_tts_header),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp),
@@ -481,12 +488,10 @@ fun ModelsScreen(
 
             item(key = "sd-catalog-header") {
                 Spacer(Modifier.height(4.dp))
-                Text("Image models to download", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.models_image_download_header), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "On-device image generation via stable-diffusion.cpp. " +
-                        "Only one heavy engine (chat, speech or images) stays loaded " +
-                        "at a time; loading one unloads the others.",
+                    text = stringResource(R.string.models_image_download_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -504,8 +509,7 @@ fun ModelsScreen(
 
             item(key = "footer") {
                 Text(
-                    text = "Downloads are resumable. Imported files are copied into app storage; " +
-                        "the original file on your device is left untouched.",
+                    text = stringResource(R.string.models_footer),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -516,9 +520,9 @@ fun ModelsScreen(
     confirmDelete?.let { model ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete model?") },
+            title = { Text(stringResource(R.string.models_delete_title)) },
             text = {
-                Text("${model.name} (${formatBytes(model.sizeBytes)}) will be removed from this device.")
+                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
             },
             confirmButton = {
                 TextButton(
@@ -526,10 +530,10 @@ fun ModelsScreen(
                         viewModel.deleteModel(model)
                         confirmDelete = null
                     },
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -537,9 +541,9 @@ fun ModelsScreen(
     confirmDeleteSd?.let { model ->
         AlertDialog(
             onDismissRequest = { confirmDeleteSd = null },
-            title = { Text("Delete image model?") },
+            title = { Text(stringResource(R.string.models_delete_image_title)) },
             text = {
-                Text("${model.name} (${formatBytes(model.sizeBytes)}) will be removed from this device.")
+                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
             },
             confirmButton = {
                 TextButton(
@@ -547,10 +551,10 @@ fun ModelsScreen(
                         viewModel.deleteSdModel(model)
                         confirmDeleteSd = null
                     },
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteSd = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmDeleteSd = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -558,9 +562,9 @@ fun ModelsScreen(
     confirmDeleteAudio?.let { model ->
         AlertDialog(
             onDismissRequest = { confirmDeleteAudio = null },
-            title = { Text("Delete speech model?") },
+            title = { Text(stringResource(R.string.models_delete_speech_title)) },
             text = {
-                Text("${model.name} (${formatBytes(model.sizeBytes)}) will be removed from this device.")
+                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
             },
             confirmButton = {
                 TextButton(
@@ -568,10 +572,10 @@ fun ModelsScreen(
                         viewModel.deleteAudioModel(model)
                         confirmDeleteAudio = null
                     },
-                ) { Text("Delete") }
+                ) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteAudio = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmDeleteAudio = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -603,7 +607,7 @@ private fun CatalogCard(
                 if (downloaded) {
                     AssistChip(
                         onClick = {},
-                        label = { Text("On device") },
+                        label = { Text(stringResource(R.string.models_on_device_chip)) },
                         leadingIcon = {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
@@ -611,7 +615,7 @@ private fun CatalogCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(catalog.description, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
 
             when (state) {
                 is DownloadState.Running -> {
@@ -623,9 +627,8 @@ private fun CatalogCard(
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "%s / %s (%d%%)",
+                            text = stringResource(
+                                R.string.models_download_progress,
                                 formatBytes(state.downloadedBytes),
                                 formatBytes(state.totalBytes),
                                 (state.fraction * 100).toInt(),
@@ -635,7 +638,7 @@ private fun CatalogCard(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = "Cancel download")
+                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
                         }
                     }
                 }
@@ -650,7 +653,7 @@ private fun CatalogCard(
                     OutlinedButton(onClick = onDownload) {
                         Icon(Icons.Filled.CloudDownload, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Retry download")
+                        Text(stringResource(R.string.models_retry_download))
                     }
                 }
                 DownloadState.Idle -> {
@@ -659,7 +662,7 @@ private fun CatalogCard(
                         OutlinedButton(onClick = onDownload) {
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Download")
+                            Text(stringResource(R.string.common_download))
                         }
                     }
                 }
@@ -677,7 +680,7 @@ private fun CatalogCard(
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(
-                            "Vision/audio projector on device",
+                            stringResource(R.string.models_projector_on_device),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -685,7 +688,7 @@ private fun CatalogCard(
                 } else when (val pState = projectorState) {
                     is DownloadState.Running -> {
                         Text(
-                            "Vision projector (${formatBytes(catalog.mmprojSizeBytes)})",
+                            stringResource(R.string.models_projector_downloading, formatBytes(catalog.mmprojSizeBytes)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -697,19 +700,18 @@ private fun CatalogCard(
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = String.format(
-                                    Locale.US,
-                                    "%s / %s (%d%%)",
-                                    formatBytes(pState.downloadedBytes),
-                                    formatBytes(pState.totalBytes),
-                                    (pState.fraction * 100).toInt(),
-                                ),
+                                text = stringResource(
+                                R.string.models_download_progress,
+                                formatBytes(pState.downloadedBytes),
+                                formatBytes(pState.totalBytes),
+                                (pState.fraction * 100).toInt(),
+                            ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = onCancelProjector, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Filled.Stop, contentDescription = "Cancel projector download")
+                                Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_projector_download_cd))
                             }
                         }
                     }
@@ -723,7 +725,7 @@ private fun CatalogCard(
                         OutlinedButton(onClick = onDownloadProjector) {
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Retry projector download")
+                            Text(stringResource(R.string.models_retry_projector_download))
                         }
                     }
                     DownloadState.Idle -> {
@@ -731,8 +733,10 @@ private fun CatalogCard(
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
                             Text(
-                                "Vision projector (~${formatBytes(catalog.mmprojSizeBytes)}), " +
-                                    "enables image/video/audio input"
+                                stringResource(
+                                    R.string.models_projector_download_button,
+                                    formatBytes(catalog.mmprojSizeBytes),
+                                ),
                             )
                         }
                     }
@@ -764,7 +768,7 @@ private fun AudioCatalogCard(
                 if (downloaded) {
                     AssistChip(
                         onClick = {},
-                        label = { Text("On device") },
+                        label = { Text(stringResource(R.string.models_on_device_chip)) },
                         leadingIcon = {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
@@ -772,10 +776,10 @@ private fun AudioCatalogCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(catalog.description, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "License: ${catalog.license}",
+                text = stringResource(R.string.models_license, catalog.license),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -790,9 +794,8 @@ private fun AudioCatalogCard(
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "%s / %s (%d%%)",
+                            text = stringResource(
+                                R.string.models_download_progress,
                                 formatBytes(state.downloadedBytes),
                                 formatBytes(state.totalBytes),
                                 (state.fraction * 100).toInt(),
@@ -802,7 +805,7 @@ private fun AudioCatalogCard(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = "Cancel download")
+                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
                         }
                     }
                 }
@@ -817,7 +820,7 @@ private fun AudioCatalogCard(
                     OutlinedButton(onClick = onDownload) {
                         Icon(Icons.Filled.CloudDownload, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Retry download")
+                        Text(stringResource(R.string.models_retry_download))
                     }
                 }
                 DownloadState.Idle -> {
@@ -826,7 +829,7 @@ private fun AudioCatalogCard(
                         OutlinedButton(onClick = onDownload) {
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Download")
+                            Text(stringResource(R.string.common_download))
                         }
                     }
                 }
@@ -857,7 +860,7 @@ private fun SdCatalogCard(
                 if (downloaded) {
                     AssistChip(
                         onClick = {},
-                        label = { Text("On device") },
+                        label = { Text(stringResource(R.string.models_on_device_chip)) },
                         leadingIcon = {
                             Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
@@ -865,16 +868,20 @@ private fun SdCatalogCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(catalog.description, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "License: ${catalog.license}",
+                text = stringResource(R.string.models_license, catalog.license),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Recommended: ${catalog.defaultSteps} steps · CFG ${catalog.defaultCfg} · " +
+                text = stringResource(
+                    R.string.models_recommended_defaults,
+                    pluralStringResource(R.plurals.create_steps, catalog.defaultSteps, catalog.defaultSteps),
+                    catalog.defaultCfg,
                     catalog.defaultSamplerWire,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -889,9 +896,8 @@ private fun SdCatalogCard(
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "%s / %s (%d%%)",
+                            text = stringResource(
+                                R.string.models_download_progress,
                                 formatBytes(state.downloadedBytes),
                                 formatBytes(state.totalBytes),
                                 (state.fraction * 100).toInt(),
@@ -901,7 +907,7 @@ private fun SdCatalogCard(
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = "Cancel download")
+                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
                         }
                     }
                 }
@@ -916,7 +922,7 @@ private fun SdCatalogCard(
                     OutlinedButton(onClick = onDownload) {
                         Icon(Icons.Filled.CloudDownload, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Retry download")
+                        Text(stringResource(R.string.models_retry_download))
                     }
                 }
                 DownloadState.Idle -> {
@@ -925,7 +931,7 @@ private fun SdCatalogCard(
                         OutlinedButton(onClick = onDownload) {
                             Icon(Icons.Filled.CloudDownload, contentDescription = null)
                             Spacer(Modifier.size(8.dp))
-                            Text("Download")
+                            Text(stringResource(R.string.common_download))
                         }
                     }
                 }

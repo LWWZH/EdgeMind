@@ -114,7 +114,11 @@ class ChatViewModelTest {
 
     @Test
     fun transcript_shapedAsUserMessage() {
-        val content = ChatViewModel.transcriptMessageContent("meeting.m4a", "  hello world  ")
+        val content = ChatViewModel.transcriptMessageContent(
+            "Transcript of attached audio \"%1\$s\":\n\n%2\$s",
+            "meeting.m4a",
+            "  hello world  ",
+        )
         assertEquals("Transcript of attached audio \"meeting.m4a\":\n\nhello world", content)
     }
 
@@ -167,7 +171,7 @@ class ChatViewModelTest {
             title = "Pkg",
             family = "pocket_tts_small",
             task = AudioTask.TTS,
-            description = "desc",
+            descriptionRes = R.string.app_name,
             files = listOf(
                 AudioFileEntry("model.gguf", "https://example.com/m", 10),
                 AudioFileEntry("embeddings/alba.safetensors", "https://example.com/a", 5),

@@ -2,6 +2,7 @@ package com.lwwzh.edgemind.core.inference
 
 import android.content.Context
 import android.util.Log
+import com.lwwzh.edgemind.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,8 @@ import kotlin.random.Random
  */
 class JniSdEngine(context: Context) : SdEngine {
 
+    private val appContext: Context = context.applicationContext
+
     private val _state = MutableStateFlow<SdEngineState>(SdEngineState.Uninitialized)
     override val state: StateFlow<SdEngineState> = _state.asStateFlow()
 
@@ -51,15 +54,14 @@ class JniSdEngine(context: Context) : SdEngine {
             try {
                 System.loadLibrary(LIB_NAME)
                 val rc = nativeInit()
-                check(rc == 0) { "stable-diffusion.cpp initialisation failed (rc=$rc)" }
+                check(rc == 0) { appContext.getString(R.string.error_sd_init_failed, rc) }
                 nativeReady = true
                 _state.value = SdEngineState.Ready
                 Log.i(TAG, "stable-diffusion.cpp backend initialised")
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to initialise stable-diffusion.cpp backend", t)
                 _state.value = SdEngineState.Error(
-                    "Image engine failed to load (${t.message}). " +
-                        "This build targets arm64-v8a devices only."
+                    appContext.getString(R.string.error_image_engine_failed_to_load, t.message)
                 )
             }
         }
@@ -67,13 +69,13 @@ class JniSdEngine(context: Context) : SdEngine {
 
     override suspend fun loadModel(spec: SdModelSpec, threadCount: Int) {
         withContext(nativeDispatcher) {
-            check(nativeReady) { "stable-diffusion.cpp backend is not initialised" }
+            check(nativeReady) { appContext.getString(R.string.error_sd_backend_not_initialised) }
             val primary = spec.primaryPath
-                ?: throw IllegalArgumentException("Image model spec has no weights file")
+                ?: throw IllegalArgumentException(appContext.getString(R.string.error_image_model_spec_no_weights))
             for (path in spec.allPaths()) {
                 val file = File(path)
                 require(file.isFile && file.canRead()) {
-                    "Image model file is not readable: ${file.name}"
+                    appContext.getString(R.string.error_image_model_file_not_readable, file.name)
                 }
             }
 
@@ -91,11 +93,8 @@ class JniSdEngine(context: Context) : SdEngine {
             )
             if (rc != 0) {
                 val detail = nativeLastError().orEmpty()
-                val message = buildString {
-                    append("Failed to load the image model (native error $rc). ")
-                    append("The package may be incomplete, mismatched, or corrupt.")
-                    if (detail.isNotBlank()) append(" ").append(detail)
-                }
+                val base = appContext.getString(R.string.error_image_model_load_failed, rc)
+                val message = if (detail.isBlank()) base else "$base $detail"
                 _state.value = SdEngineState.Error(message)
                 throw IllegalStateException(message)
             }
@@ -123,11 +122,11 @@ class JniSdEngine(context: Context) : SdEngine {
 
     override fun generate(request: SdGenerationRequest): Flow<SdGenerationProgress> = flow {
         val normalized = request.normalized()
-        require(normalized.prompt.isNotEmpty()) { "Image prompt is empty" }
+        require(normalized.prompt.isNotEmpty()) { appContext.getString(R.string.error_image_prompt_empty) }
         if (_state.value !is SdEngineState.Loaded) {
-            throw IllegalStateException("No image model is loaded")
+            throw IllegalStateException(appContext.getString(R.string.error_no_image_model_loaded))
         }
-        check(nativeReady) { "stable-diffusion.cpp backend is not initialised" }
+        check(nativeReady) { appContext.getString(R.string.error_sd_backend_not_initialised) }
 
         // Resolve the seed here so the result can report (and reproduce) it.
         val seed = normalized.seed ?: Random.Default.nextLong(Long.MAX_VALUE)
@@ -161,11 +160,11 @@ class JniSdEngine(context: Context) : SdEngine {
                 delay(PROGRESS_POLL_MS)
             }
             val rgb = generation.await()
-                ?: throw IllegalStateException(nativeError("Image generation failed"))
+                ?: throw IllegalStateException(nativeError(appContext.getString(R.string.error_image_generation_failed)))
             val width = nativeGeneratedWidth()
             val height = nativeGeneratedHeight()
             check(width > 0 && height > 0 && rgb.size == width * height * CHANNELS) {
-                "Native layer returned an image with unexpected dimensions"
+                appContext.getString(R.string.error_sd_unexpected_dimensions)
             }
             emit(
                 SdGenerationProgress.Done(
@@ -205,7 +204,7 @@ class JniSdEngine(context: Context) : SdEngine {
         val parts = raw?.split('\u001F') ?: emptyList()
         return SdModelInfo(
             libraryVersion = parts.getOrElse(0) { "" }.ifBlank { "?" },
-            modelDescription = parts.getOrElse(1) { "" }.ifBlank { "Image model" },
+            modelDescription = parts.getOrElse(1) { "" }.ifBlank { appContext.getString(R.string.model_info_image_fallback) },
             sizeBytes = sizeBytes,
         )
     }

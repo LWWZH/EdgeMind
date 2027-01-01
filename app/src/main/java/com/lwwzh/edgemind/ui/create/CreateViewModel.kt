@@ -3,6 +3,8 @@ package com.lwwzh.edgemind.ui.create
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.data.rgbToBitmap
 import com.lwwzh.edgemind.core.inference.SdEngineState
@@ -25,6 +27,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class CreateViewModel(private val container: AppContainer) : ViewModel() {
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        container.appContext.getString(id, *args)
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -116,19 +121,18 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         if (generationJob?.isActive == true) return
         val model = selectedModel.value
         if (model == null) {
-            _errorMessage.value =
-                "No image model selected. Download one under Models → Image models, then tap Load."
+            _errorMessage.value = str(R.string.error_no_image_model_selected)
             return
         }
         if (_prompt.value.isBlank()) {
-            _errorMessage.value = "Describe the image to generate first."
+            _errorMessage.value = str(R.string.error_describe_image_first)
             return
         }
         val seedText = _seedText.value.trim()
         val seed: Long? = when {
             seedText.isEmpty() -> null
             else -> seedText.toLongOrNull() ?: run {
-                _errorMessage.value = "Seed must be a whole number (or blank for random)."
+                _errorMessage.value = str(R.string.error_seed_must_be_number)
                 return
             }
         }
@@ -179,7 +183,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
                     when (event) {
                         is SdGenerationProgress.Step -> {
                             _progressFraction.value = event.fraction
-                            _progressLabel.value = "Step ${event.step} / ${event.totalSteps}"
+                            _progressLabel.value = str(R.string.create_step_progress, event.step, event.totalSteps)
                         }
                         is SdGenerationProgress.Done -> {
                             val image = event.image
@@ -200,7 +204,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                _errorMessage.value = t.message ?: "Image generation failed"
+                _errorMessage.value = t.message ?: str(R.string.error_image_generation_failed)
             } finally {
                 _isGenerating.value = false
                 _progressFraction.value = null
@@ -219,9 +223,17 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val ref = _savedRef.value ?: return
         val image = _result.value ?: return
         val req = image.request
-        val caption = "\uD83C\uDFA8 \"${req.prompt}\" — ${image.width}×${image.height}, " +
-            "${req.steps} steps, CFG ${"%.1f".format(req.cfgScale)}, seed ${image.seed}, " +
-            req.sampler.label
+        val appContext = container.appContext
+        val caption = appContext.getString(
+            R.string.create_saved_caption,
+            req.prompt,
+            image.width,
+            image.height,
+            appContext.resources.getQuantityString(R.plurals.create_steps, req.steps, req.steps),
+            appContext.getString(R.string.create_cfg_value, "%.1f".format(req.cfgScale)),
+            image.seed,
+            appContext.getString(req.sampler.labelRes),
+        )
         append(caption, ref)
         _savedToChat.value = true
     }
