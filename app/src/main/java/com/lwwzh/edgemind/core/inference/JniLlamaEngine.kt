@@ -2,6 +2,7 @@ package com.lwwzh.edgemind.core.inference
 
 import android.content.Context
 import android.util.Log
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.ChatMessage
 import kotlinx.coroutines.CancellationException
@@ -54,8 +55,7 @@ class JniLlamaEngine(context: Context) : LlmEngine {
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to initialise llama.cpp backend", t)
                 _state.value = EngineState.Error(
-                    "Native library failed to load (${t.message}). " +
-                        "This build targets arm64-v8a devices only."
+                    appContext.getString(R.string.error_native_library_failed_to_load, t.message)
                 )
             }
         }
@@ -68,20 +68,18 @@ class JniLlamaEngine(context: Context) : LlmEngine {
         projectorPath: String?,
     ) {
         withContext(nativeDispatcher) {
-            check(nativeReady) { "llama.cpp backend is not initialised" }
+            check(nativeReady) { appContext.getString(R.string.error_llama_backend_not_initialised) }
             val file = File(modelPath)
-            require(file.isFile && file.canRead()) { "Model file is not readable: $modelPath" }
+            require(file.isFile && file.canRead()) { appContext.getString(R.string.error_model_file_not_readable, modelPath) }
 
             _state.value = EngineState.Loading(modelPath)
             val threads = if (threadCount > 0) threadCount else defaultThreadCount()
             val rc = nativeLoad(modelPath, contextSize.coerceAtLeast(512), threads, projectorPath)
             if (rc != 0) {
                 val message = if (rc == 3) {
-                    "Failed to load the vision/audio projector (mmproj) file. " +
-                        "It may be corrupt or mismatched with this model."
+                    appContext.getString(R.string.error_projector_load_failed)
                 } else {
-                    "Failed to load model (native error $rc). " +
-                        "The file may be corrupt or not a valid GGUF."
+                    appContext.getString(R.string.error_model_load_failed_native, rc)
                 }
                 _state.value = EngineState.Error(message)
                 throw IllegalStateException(message)
@@ -106,7 +104,7 @@ class JniLlamaEngine(context: Context) : LlmEngine {
     }
 
     override fun generate(messages: List<ChatMessage>, params: GenerationParams): Flow<String> = flow {
-        require(messages.isNotEmpty()) { "Cannot generate from an empty conversation" }
+        require(messages.isNotEmpty()) { appContext.getString(R.string.error_empty_conversation) }
 
         // Plan media: decode attachments the loaded projector supports into
         // raw units + "<__media__>" markers (mtmd_default_marker); everything
@@ -204,11 +202,10 @@ class JniLlamaEngine(context: Context) : LlmEngine {
         )
         check(rc == 0) {
             when (rc) {
-                1 -> "No model is loaded"
-                2 -> "Prompt is too long for the current context size. " +
-                    "Start a new chat or raise the context size in Settings, then reload the model."
-                4 -> "The attached media could not be processed by this model."
-                else -> "Native generation failed (error $rc)"
+                1 -> appContext.getString(R.string.error_no_model_is_loaded)
+                2 -> appContext.getString(R.string.error_prompt_too_long)
+                4 -> appContext.getString(R.string.error_media_could_not_be_processed)
+                else -> appContext.getString(R.string.error_native_generation_failed, rc)
             }
         }
         try {
@@ -243,7 +240,7 @@ class JniLlamaEngine(context: Context) : LlmEngine {
         val parts = raw?.split('\u001F') ?: emptyList()
         fun part(index: Int) = parts.getOrElse(index) { "" }
         return ModelInfo(
-            description = part(0).ifBlank { "GGUF model" },
+            description = part(0).ifBlank { appContext.getString(R.string.model_info_gguf_fallback) },
             paramCount = part(1).toLongOrNull() ?: 0L,
             sizeBytes = part(2).toLongOrNull() ?: 0L,
             contextTrain = part(3).toIntOrNull() ?: 0,

@@ -3,6 +3,8 @@ package com.lwwzh.edgemind.core.models
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.annotation.StringRes
+import com.lwwzh.edgemind.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +36,7 @@ data class CatalogModel(
     val title: String,
     val family: String,
     val paramsLabel: String,
-    val description: String,
+    @StringRes val descriptionRes: Int,
     val fileName: String,
     val url: String,
     /** Advertised size in bytes (from the repository listing); informational only. */
@@ -68,7 +70,7 @@ data class AudioCatalogModel(
     /** audio.cpp family name passed as the loader's family hint (e.g. "moonshine_asr"). */
     val family: String,
     val task: AudioTask,
-    val description: String,
+    @StringRes val descriptionRes: Int,
     val files: List<AudioFileEntry>,
     /** Model license summary shown in the UI; only permissive entries are catalogued. */
     val license: String,
@@ -119,7 +121,7 @@ data class SdCatalogModel(
     val id: String,
     val title: String,
     val family: String,
-    val description: String,
+    @StringRes val descriptionRes: Int,
     val files: List<SdFileEntry>,
     /** Model license summary shown in the UI; only permissive entries are catalogued. */
     val license: String,
@@ -250,7 +252,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }
@@ -292,11 +294,11 @@ class ModelRepository(context: Context) {
                 downloadFileTo(target, url, report)
                 return
             }
-            throw IOException("HTTP ${response.code} while downloading ${target.name}")
+            throw IOException(appContext.getString(R.string.error_http_downloading, response.code, target.name))
         }
         val body = response.body ?: run {
             response.close()
-            throw IOException("Empty response while downloading ${target.name}")
+            throw IOException(appContext.getString(R.string.error_empty_response_downloading, target.name))
         }
         val append = response.code == 206 && resumeFrom > 0
         val total = resumeFrom + body.contentLength().coerceAtLeast(0L)
@@ -337,7 +339,7 @@ class ModelRepository(context: Context) {
         val temp = File(modelsDir, "$safeName.importing")
         appContext.contentResolver.openInputStream(uri)?.use { input ->
             temp.outputStream().use { output -> input.copyTo(output) }
-        } ?: throw IOException("Could not open the selected file")
+        } ?: throw IOException(appContext.getString(R.string.error_could_not_open_selected_file))
         if (target.exists()) target.delete()
         temp.renameTo(target)
         refreshLocalModels()
@@ -430,7 +432,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }
@@ -547,8 +549,12 @@ class ModelRepository(context: Context) {
                     // never look complete: verify the exact catalogued size.
                     if (entry.sizeBytes > 0 && target.length() != entry.sizeBytes) {
                         throw IOException(
-                            "Downloaded ${target.name} is incomplete " +
-                                "(${target.length()} of ${entry.sizeBytes} bytes). Resuming may fix it."
+                            appContext.getString(
+                                R.string.error_incomplete_download,
+                                target.name,
+                                target.length(),
+                                entry.sizeBytes,
+                            )
                         )
                     }
                     completedBytes += target.length()
@@ -559,7 +565,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: "Download failed")) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }
@@ -598,7 +604,7 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 0.8B",
                 family = "Qwen3.5",
                 paramsLabel = "0.8B · Q4_K_M",
-                description = "Smallest Qwen3.5. Very fast; fits any modern phone.",
+                descriptionRes = R.string.catalog_desc_qwen35_0_8b,
                 fileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
                 sizeBytes = 532_517_120L,
@@ -611,7 +617,7 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 2B",
                 family = "Qwen3.5",
                 paramsLabel = "2B · Q4_K_M",
-                description = "Good everyday balance of speed and quality.",
+                descriptionRes = R.string.catalog_desc_qwen35_2b,
                 fileName = "Qwen3.5-2B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
                 sizeBytes = 1_280_835_840L,
@@ -624,7 +630,7 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 4B",
                 family = "Qwen3.5",
                 paramsLabel = "4B · Q4_K_M",
-                description = "Noticeably smarter. Needs roughly 6 GB free RAM.",
+                descriptionRes = R.string.catalog_desc_qwen35_4b,
                 fileName = "Qwen3.5-4B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
                 sizeBytes = 2_740_937_888L,
@@ -637,7 +643,7 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 9B",
                 family = "Qwen3.5",
                 paramsLabel = "9B · Q4_K_M",
-                description = "Largest Qwen3.5. Flagship phones only (12 GB+ RAM); slow to load and generate.",
+                descriptionRes = R.string.catalog_desc_qwen35_9b,
                 fileName = "Qwen3.5-9B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
                 sizeBytes = 5_680_522_464L,
@@ -651,7 +657,7 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 E2B",
                 family = "Gemma 4",
                 paramsLabel = "E2B · Q4_K_M",
-                description = "Google's efficient Gemma 4 (effective ~2.3B). The GGUF also carries vision weights, hence the larger file.",
+                descriptionRes = R.string.catalog_desc_gemma4_e2b,
                 fileName = "gemma-4-E2B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
                 sizeBytes = 3_106_738_272L,
@@ -664,7 +670,7 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 E4B",
                 family = "Gemma 4",
                 paramsLabel = "E4B · Q4_K_M",
-                description = "Larger Gemma 4 (effective ~4.5B). Needs roughly 8 GB free RAM.",
+                descriptionRes = R.string.catalog_desc_gemma4_e4b,
                 fileName = "gemma-4-E4B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
                 sizeBytes = 4_977_171_584L,
@@ -677,7 +683,7 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 12B",
                 family = "Gemma 4",
                 paramsLabel = "12B · Q4_K_M",
-                description = "Full-size Gemma 4. Large download; flagship phones with 12 GB+ RAM only.",
+                descriptionRes = R.string.catalog_desc_gemma4_12b,
                 fileName = "gemma-4-12b-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/main/gemma-4-12b-it-Q4_K_M.gguf",
                 sizeBytes = 7_121_861_440L,
@@ -691,7 +697,7 @@ class ModelRepository(context: Context) {
                 title = "MiniCPM5 1B",
                 family = "MiniCPM5",
                 paramsLabel = "1B · Q4_K_M",
-                description = "OpenBMB's compact MiniCPM5. Fastest MiniCPM; ideal for low-RAM phones.",
+                descriptionRes = R.string.catalog_desc_minicpm5_1b,
                 fileName = "MiniCPM5-1B-Q4_K_M.gguf",
                 url = "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/main/MiniCPM5-1B-Q4_K_M.gguf",
                 sizeBytes = 688_065_920L,
@@ -701,7 +707,7 @@ class ModelRepository(context: Context) {
                 title = "MiniCPM5 2B",
                 family = "MiniCPM5",
                 paramsLabel = "2B · Q4_K_M",
-                description = "Official OpenBMB GGUF. Strong small-model chat quality.",
+                descriptionRes = R.string.catalog_desc_minicpm5_2b,
                 fileName = "MiniCPM5-2B-Q4_K_M.gguf",
                 url = "https://huggingface.co/openbmb/MiniCPM5-2B-GGUF/resolve/main/MiniCPM5-2B-Q4_K_M.gguf",
                 sizeBytes = 1_561_318_368L,
@@ -712,7 +718,7 @@ class ModelRepository(context: Context) {
                 title = "SmolLM3 3B",
                 family = "SmolLM3",
                 paramsLabel = "3B · Q4_K_M",
-                description = "Hugging Face's SmolLM3. Good reasoning for its size; needs roughly 6 GB free RAM.",
+                descriptionRes = R.string.catalog_desc_smollm3_3b,
                 fileName = "SmolLM3-3B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/SmolLM3-3B-GGUF/resolve/main/SmolLM3-3B-Q4_K_M.gguf",
                 sizeBytes = 1_915_306_528L,
@@ -723,7 +729,7 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 1B Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "1.2B · Q4_K_M",
-                description = "Meta's smallest Llama 3.2 (Unsloth quant). Fastest way to try EdgeMind.",
+                descriptionRes = R.string.catalog_desc_llama_3_2_1b,
                 fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
                 sizeBytes = 807_694_368L,
@@ -733,7 +739,7 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 3B Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "3.2B · Q4_K_M",
-                description = "Meta's Llama 3.2 3B (Unsloth quant). Needs roughly 6 GB free RAM.",
+                descriptionRes = R.string.catalog_desc_llama_3_2_3b,
                 fileName = "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
                 sizeBytes = 2_019_377_600L,
@@ -743,7 +749,7 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 11B Vision Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "11B · Q4_K_M",
-                description = "Vision model run in text mode (community GGUF conversion; no Unsloth/official public GGUF). Largest download; needs 12 GB+ RAM.",
+                descriptionRes = R.string.catalog_desc_llama_3_2_11b_vision,
                 fileName = "Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
                 url = "https://huggingface.co/leafspark/Llama-3.2-11B-Vision-Instruct-GGUF/resolve/main/Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
                 sizeBytes = 5_963_057_216L,
@@ -767,8 +773,7 @@ class ModelRepository(context: Context) {
                 title = "Moonshine Streaming Small",
                 family = "moonshine_asr",
                 task = AudioTask.ASR,
-                description = "English speech-to-text (transcription). Small and fast; " +
-                    "best for meeting/lecture recordings you then chat about.",
+                descriptionRes = R.string.catalog_desc_moonshine_small,
                 files = listOf(
                     AudioFileEntry(
                         fileName = "moonshine-streaming-small-q8_0.gguf",
@@ -784,8 +789,7 @@ class ModelRepository(context: Context) {
                 title = "Parakeet-TDT 0.6B v3",
                 family = "parakeet_tdt",
                 task = AudioTask.ASR,
-                description = "Multilingual speech-to-text (25 European languages, " +
-                    "automatic language detection). Larger and slower than Moonshine.",
+                descriptionRes = R.string.catalog_desc_parakeet_tdt,
                 files = listOf(
                     AudioFileEntry(
                         fileName = "parakeet-tdt-0.6b-v3-q8_0.gguf",
@@ -801,8 +805,7 @@ class ModelRepository(context: Context) {
                 title = "PocketTTS Small 18M",
                 family = "pocket_tts_small",
                 task = AudioTask.TTS,
-                description = "English text-to-speech for reading replies aloud. " +
-                    "Ships with the built-in \"alba\" voice; no external phonemizer needed.",
+                descriptionRes = R.string.catalog_desc_pocket_tts_small,
                 files = listOf(
                     AudioFileEntry(
                         fileName = "english-18m-refl-f32.gguf",
@@ -834,9 +837,7 @@ class ModelRepository(context: Context) {
                 id = "sd15-pruned-emaonly",
                 title = "Stable Diffusion v1.5",
                 family = "Stable Diffusion 1.5",
-                description = "Text-to-image at 512×512 on CPU. The classic SD1.5 " +
-                    "checkpoint (diffusion, text encoder and VAE in one file). " +
-                    "Image generation takes minutes per picture; keep the charger handy.",
+                descriptionRes = R.string.catalog_desc_sd15_pruned_emaonly,
                 files = listOf(
                     SdFileEntry(
                         fileName = "v1-5-pruned-emaonly.safetensors",

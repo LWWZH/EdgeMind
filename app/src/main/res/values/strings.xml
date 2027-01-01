@@ -1,3 +1,282 @@
 <resources>
     <string name="app_name">EdgeMind</string>
+
+    <!-- Navigation / common -->
+    <string name="nav_chat">Chat</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_models">Models</string>
+    <string name="nav_settings">Settings</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_loaded">Loaded</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="common_load">Load</string>
+    <string name="common_loading">Loading...</string>
+    <string name="common_unload">Unload</string>
+    <string name="common_download">Download</string>
+    <string name="common_share">Share</string>
+    <string name="common_open_models">Open Models</string>
+    <string name="common_go_to_models">Go to Models</string>
+
+    <!-- Sampler labels (SdSampler) -->
+    <string name="sampler_auto">Auto</string>
+    <string name="sampler_euler_ancestral">Euler ancestral</string>
+    <string name="sampler_euler">Euler</string>
+    <string name="sampler_heun">Heun</string>
+    <string name="sampler_dpm_pp_2m">DPM++ 2M</string>
+    <string name="sampler_ddim_trailing">DDIM trailing</string>
+    <string name="sampler_lcm">LCM</string>
+
+    <!-- Chat -->
+    <string name="chat_history">Chat history</string>
+    <string name="chat_switch_model_cd">Switch model</string>
+    <string name="chat_new_chat">New chat</string>
+    <string name="chat_new_chat_cd">New chat</string>
+    <string name="chat_options_cd">Chat options</string>
+    <string name="chat_regenerate_last_reply">Regenerate last reply</string>
+    <string name="chat_clear_chat">Clear chat</string>
+    <string name="chat_unload_model">Unload model</string>
+    <string name="chat_no_model_loaded">No model loaded</string>
+    <string name="chat_model_loading_pill">Loading model...</string>
+    <string name="chat_model_error_pill">Model error</string>
+    <string name="chat_load_model_to_start">Load a model to start chatting.</string>
+    <string name="chat_importing">Importing...</string>
+    <string name="chat_attach_file_cd">Attach file</string>
+    <string name="chat_message_hint">Message EdgeMind...</string>
+    <string name="chat_stop_generating_cd">Stop generating</string>
+    <string name="chat_send_cd">Send</string>
+    <string name="chat_regenerate">Regenerate</string>
+    <string name="chat_loading_model_title">Loading model</string>
+    <string name="chat_please_wait">Please wait...</string>
+    <string name="chat_no_saved_chats">No saved chats yet.</string>
+    <string name="chat_delete_cd">Delete chat</string>
+    <string name="chat_remove_attachment_cd">Remove attachment</string>
+    <string name="chat_video_attachment_cd">Video attachment</string>
+    <string name="chat_transcribe_audio_cd">Transcribe audio</string>
+    <string name="chat_thinking">Thinking...</string>
+    <string name="chat_copy_reply_cd">Copy reply</string>
+    <string name="chat_clipboard_label">EdgeMind reply</string>
+    <string name="chat_stop_reading_aloud_cd">Stop reading aloud</string>
+    <string name="chat_read_reply_aloud_cd">Read reply aloud</string>
+    <string name="chat_edgemind_logo_cd">EdgeMind logo</string>
+    <string name="chat_empty_ask_anything">Ask anything</string>
+    <string name="chat_empty_runs_on_device">Everything runs on-device with llama.cpp. Nothing leaves your phone.</string>
+    <string name="chat_empty_download_model">Download a GGUF model or import one from your device, then load it to start chatting fully on-device.</string>
+    <string name="chat_transcript_heading">Transcript of attached audio \"%1$s\":\n\n%2$s</string>
+    <string name="chat_attachment_meta">%1$s · %2$s</string>
+    <string name="chat_tokens_per_second">%1$s tok/s</string>
+    <string name="kind_text_file">Text file</string>
+    <string name="kind_audio">Audio</string>
+    <string name="kind_video">Video</string>
+    <string name="kind_image">Image</string>
+    <string name="kind_file">File</string>
+    <string-array name="chat_suggestions">
+        <item>Explain on-device AI in three sentences</item>
+        <item>Write a haiku about a mountain in autumn</item>
+        <item>Give me a five-day study plan for learning Kotlin</item>
+    </string-array>
+
+    <!-- Create -->
+    <string name="create_no_image_model_selected">No image model selected</string>
+    <string name="create_loaded_cd">Loaded</string>
+    <string name="create_status_ready">Ready. Generating runs entirely on this device; the chat/speech model is unloaded while images are active.</string>
+    <string name="create_status_downloaded">Downloaded. Tap Generate to load it (this unloads the chat model).</string>
+    <string name="create_status_no_model">Download an image model under Models → Image models, then tap Load.</string>
+    <string name="create_prompt_label">Prompt</string>
+    <string name="create_prompt_placeholder">A small house with a red roof, watercolour</string>
+    <string name="create_negative_prompt_label">Negative prompt (optional)</string>
+    <string name="create_negative_prompt_placeholder">blurry, deformed, watermark</string>
+    <string name="create_size_label">Size</string>
+    <string name="create_steps_label">Steps: %1$d</string>
+    <string name="create_cfg_scale_label">CFG scale: %1$s</string>
+    <string name="create_cfg_value">CFG %1$s</string>
+    <string name="create_sampler_label">Sampler</string>
+    <string name="create_seed_label">Seed (blank = random)</string>
+    <string name="create_generating">Generating…</string>
+    <string name="create_cpu_warning">Generation can take minutes on CPU. Keep the app in the foreground and the charger connected.</string>
+    <string name="create_generate_button">Generate image</string>
+    <string name="create_generated_image_cd">Generated image: %1$s</string>
+    <string name="create_result_metadata">%1$d × %2$d · %3$s · %4$s · seed %5$d · %6$s</string>
+    <string name="create_saved_to_chat">Saved to chat</string>
+    <string name="create_save_to_chat">Save to chat</string>
+    <string name="create_share_image_title">Share image</string>
+    <string name="create_regenerate_same_seed">Regenerate (same seed)</string>
+    <string name="create_saved_caption">🎨 \"%1$s\" — %2$dx%3$d, %4$s, %5$s, seed %6$d, %7$s</string>
+    <string name="create_step_progress">Step %1$d / %2$d</string>
+
+    <!-- Models -->
+    <string name="models_intro_title">On-device GGUF models</string>
+    <string name="models_intro_body">Models are stored in app storage on this device and run locally with llama.cpp (CPU). Multimodal models can also download a vision projector to see images, video frames, and audio you attach. A 3B model needs roughly 4 GB of free RAM.</string>
+    <string name="models_loading_file">Loading %1$s...</string>
+    <string name="models_downloaded_header">Downloaded</string>
+    <string name="models_empty_downloaded">No models on this device yet. Download one below or import a .gguf file.</string>
+    <string name="models_delete_model_cd">Delete model</string>
+    <string name="models_delete_speech_model_cd">Delete speech model</string>
+    <string name="models_delete_image_model_cd">Delete image model</string>
+    <string name="models_loaded_info">%1$s · %2$s · ctx %3$d</string>
+    <string name="models_speech_on_device_header">Speech models on device</string>
+    <string name="models_local_speech_meta">%1$s · %2$s · %3$s</string>
+    <string name="models_speech_fallback_task">Speech</string>
+    <string name="models_audio_loaded_note">The chat model was unloaded to free memory. Reload it from above when you want to chat again.</string>
+    <string name="models_image_on_device_header">Image models on device</string>
+    <string name="models_local_sd_meta">%1$s · %2$s</string>
+    <string name="models_sd_loaded_note">The chat model was unloaded to free memory. Generate images from the Create tab.</string>
+    <string name="models_importing">Importing...</string>
+    <string name="models_import_button">Import .gguf from device</string>
+    <string name="models_available_header">Available to download</string>
+    <string name="models_speech_download_header">Speech models to download</string>
+    <string name="models_speech_download_body">On-device speech via audio.cpp. Only one heavy engine (chat or speech) stays loaded at a time; loading one unloads the other.</string>
+    <string name="models_task_asr_header">Transcription (ASR)</string>
+    <string name="models_task_tts_header">Speech (TTS)</string>
+    <string name="models_image_download_header">Image models to download</string>
+    <string name="models_image_download_body">On-device image generation via stable-diffusion.cpp. Only one heavy engine (chat, speech or images) stays loaded at a time; loading one unloads the others.</string>
+    <string name="models_footer">Downloads are resumable. Imported files are copied into app storage; the original file on your device is left untouched.</string>
+    <string name="models_delete_title">Delete model?</string>
+    <string name="models_delete_image_title">Delete image model?</string>
+    <string name="models_delete_speech_title">Delete speech model?</string>
+    <string name="models_delete_body">%1$s (%2$s) will be removed from this device.</string>
+    <string name="models_on_device_chip">On device</string>
+    <string name="models_retry_download">Retry download</string>
+    <string name="models_cancel_download_cd">Cancel download</string>
+    <string name="models_cancel_projector_download_cd">Cancel projector download</string>
+    <string name="models_projector_on_device">Vision/audio projector on device</string>
+    <string name="models_projector_downloading">Vision projector (%1$s)</string>
+    <string name="models_retry_projector_download">Retry projector download</string>
+    <string name="models_projector_download_button">Vision projector (~%1$s), enables image/video/audio input</string>
+    <string name="models_license">License: %1$s</string>
+    <string name="models_recommended_defaults">Recommended: %1$s · CFG %2$.1f · %3$s</string>
+    <string name="models_download_progress">%1$s / %2$s (%3$d%%)</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_wallpaper">Use colors from your wallpaper</string>
+    <string name="settings_requires_android_12">Requires Android 12 or newer</string>
+    <string name="settings_system_prompt">System prompt</string>
+    <string name="settings_system_prompt_help">Sent at the start of every conversation when it is not empty.</string>
+    <string name="settings_sampling">Sampling</string>
+    <string name="settings_temperature">Temperature</string>
+    <string name="settings_top_p">Top P</string>
+    <string name="settings_top_k">Top K</string>
+    <string name="settings_repeat_penalty">Repeat penalty</string>
+    <string name="settings_max_tokens">Max tokens per reply</string>
+    <string name="settings_performance">Performance</string>
+    <string name="settings_context_size">Context size</string>
+    <string name="settings_threads">Threads</string>
+    <string name="settings_threads_auto">Auto</string>
+    <string name="settings_performance_help">Context size and thread count apply the next time a model is loaded (unload and load it again from the Models tab). Larger contexts use more RAM.</string>
+    <string name="settings_speech">Speech</string>
+    <string name="settings_read_aloud_voice">Read-aloud voice</string>
+    <string name="settings_voice_id_label">Voice ID (blank = model default)</string>
+    <string name="settings_voice_help">Built-in voice of the loaded speech model — for example \"alba\" for PocketTTS. Speech models are downloaded and loaded from the Models tab.</string>
+    <string name="settings_speaking_speed">Speaking speed</string>
+    <string name="settings_speaking_speed_help">Speed applies where the loaded model supports it; some models use a fixed speaking rate.</string>
+    <string name="settings_about_title">About this workstation</string>
+    <string name="settings_about_body">Text generation runs locally via llama.cpp (ggml, CPU, arm64). Speech runs locally via audio.cpp as a separate native engine: attach audio and transcribe it, or tap the speaker on a reply to hear it read aloud. Image generation (stable-diffusion.cpp) remains planned.</string>
+    <string name="settings_edgemind_brand_cd">EdgeMind brand</string>
+
+    <!-- Errors and engine/repository messages -->
+    <string name="error_could_not_import_attachments">Could not import attachments</string>
+    <string name="error_could_not_load_model">Could not load the model</string>
+    <string name="error_no_transcription_model_selected">No transcription model selected. Download one under Models → Speech models, then load it.</string>
+    <string name="error_no_speech_model_selected">No speech model selected. Download one under Models → Speech models, then load it.</string>
+    <string name="error_stop_reply_before_transcribing">Stop the current reply before transcribing.</string>
+    <string name="error_transcription_failed">Transcription failed</string>
+    <string name="error_read_aloud_failed">Read-aloud failed</string>
+    <string name="error_generation_failed">Generation failed</string>
+    <string name="error_speech_model_cannot_transcribe">The loaded speech model cannot transcribe audio</string>
+    <string name="error_could_not_decode_audio">Could not decode %1$s as audio.</string>
+    <string name="error_no_speech_detected">No speech was detected in %1$s.</string>
+    <string name="error_speech_model_cannot_speak">The loaded speech model cannot speak</string>
+    <string name="error_audio_output_unavailable">Audio output is not available</string>
+    <string name="error_audio_playback_failed">Audio playback failed (error %1$d)</string>
+    <string name="error_no_image_model_selected">No image model selected. Download one under Models → Image models, then tap Load.</string>
+    <string name="error_describe_image_first">Describe the image to generate first.</string>
+    <string name="error_seed_must_be_number">Seed must be a whole number (or blank for random).</string>
+    <string name="error_image_generation_failed">Image generation failed</string>
+    <string name="error_gguf_expected">That file does not look like a GGUF model (.gguf expected).</string>
+    <string name="error_import_failed">Import failed</string>
+    <string name="error_could_not_load_speech_model">Could not load the speech model</string>
+    <string name="error_could_not_load_image_model">Could not load the image model</string>
+    <string name="error_could_not_import_a_file">Could not import a file</string>
+    <string name="error_file_too_large">\"%1$s\" is larger than %2$d MB and was skipped.</string>
+    <string name="error_could_not_open_file">Could not open \"%1$s\"</string>
+    <string name="error_generated_image_dimensions">Generated image has unexpected dimensions</string>
+    <string name="error_could_not_encode_png">Could not encode the generated image as PNG</string>
+    <string name="error_image_model_file_missing">Image model file is missing</string>
+    <string name="error_speech_model_file_missing">Speech model file is missing: %1$s</string>
+    <string name="error_download_failed">Download failed</string>
+    <string name="error_http_downloading">HTTP %1$d while downloading %2$s</string>
+    <string name="error_empty_response_downloading">Empty response while downloading %1$s</string>
+    <string name="error_incomplete_download">Downloaded %1$s is incomplete (%2$d of %3$d bytes). Resuming may fix it.</string>
+    <string name="error_could_not_open_selected_file">Could not open the selected file</string>
+    <string name="error_native_library_failed_to_load">Native library failed to load (%1$s). This build targets arm64-v8a devices only.</string>
+    <string name="error_llama_backend_not_initialised">llama.cpp backend is not initialised</string>
+    <string name="error_model_file_not_readable">Model file is not readable: %1$s</string>
+    <string name="error_projector_load_failed">Failed to load the vision/audio projector (mmproj) file. It may be corrupt or mismatched with this model.</string>
+    <string name="error_model_load_failed_native">Failed to load model (native error %1$d). The file may be corrupt or not a valid GGUF.</string>
+    <string name="error_empty_conversation">Cannot generate from an empty conversation</string>
+    <string name="error_no_model_is_loaded">No model is loaded</string>
+    <string name="error_prompt_too_long">Prompt is too long for the current context size. Start a new chat or raise the context size in Settings, then reload the model.</string>
+    <string name="error_media_could_not_be_processed">The attached media could not be processed by this model.</string>
+    <string name="error_native_generation_failed">Native generation failed (error %1$d)</string>
+    <string name="model_info_gguf_fallback">GGUF model</string>
+    <string name="error_speech_engine_failed_to_load">Speech engine failed to load (%1$s). This build targets arm64-v8a devices only.</string>
+    <string name="error_audio_backend_not_initialised">audio.cpp backend is not initialised</string>
+    <string name="error_audio_abi_check_failed">audio.cpp ABI check failed (rc=%1$d)</string>
+    <string name="error_audio_model_file_not_readable">Audio model file is not readable: %1$s</string>
+    <string name="error_speech_model_load_failed">Failed to load the speech model (native error %1$d). The file may be corrupt or not an audio.cpp package for this build.</string>
+    <string name="error_no_audio_samples">No audio samples to transcribe</string>
+    <string name="error_invalid_sample_rate">Invalid sample rate: %1$d</string>
+    <string name="error_no_speech_model_loaded">No speech model is loaded</string>
+    <string name="error_speech_synthesis_failed">Speech synthesis failed</string>
+    <string name="error_no_text_to_speak">No text to speak</string>
+    <string name="error_synthesis_no_sample_rate">Speech synthesis returned no sample rate</string>
+    <string name="model_info_audio_fallback">Audio model</string>
+    <string name="error_image_engine_failed_to_load">Image engine failed to load (%1$s). This build targets arm64-v8a devices only.</string>
+    <string name="error_sd_init_failed">stable-diffusion.cpp initialisation failed (rc=%1$d)</string>
+    <string name="error_sd_backend_not_initialised">stable-diffusion.cpp backend is not initialised</string>
+    <string name="error_image_model_spec_no_weights">Image model spec has no weights file</string>
+    <string name="error_image_model_file_not_readable">Image model file is not readable: %1$s</string>
+    <string name="error_image_model_load_failed">Failed to load the image model (native error %1$d). The package may be incomplete, mismatched, or corrupt.</string>
+    <string name="error_image_prompt_empty">Image prompt is empty</string>
+    <string name="error_no_image_model_loaded">No image model is loaded</string>
+    <string name="error_sd_unexpected_dimensions">Native layer returned an image with unexpected dimensions</string>
+    <string name="model_info_image_fallback">Image model</string>
+
+    <!-- Catalog descriptions -->
+    <string name="catalog_desc_qwen35_0_8b">Smallest Qwen3.5. Very fast; fits any modern phone.</string>
+    <string name="catalog_desc_qwen35_2b">Good everyday balance of speed and quality.</string>
+    <string name="catalog_desc_qwen35_4b">Noticeably smarter. Needs roughly 6 GB free RAM.</string>
+    <string name="catalog_desc_qwen35_9b">Largest Qwen3.5. Flagship phones only (12 GB+ RAM); slow to load and generate.</string>
+    <string name="catalog_desc_gemma4_e2b">Google\'s efficient Gemma 4 (effective ~2.3B). The GGUF also carries vision weights, hence the larger file.</string>
+    <string name="catalog_desc_gemma4_e4b">Larger Gemma 4 (effective ~4.5B). Needs roughly 8 GB free RAM.</string>
+    <string name="catalog_desc_gemma4_12b">Full-size Gemma 4. Large download; flagship phones with 12 GB+ RAM only.</string>
+    <string name="catalog_desc_minicpm5_1b">OpenBMB\'s compact MiniCPM5. Fastest MiniCPM; ideal for low-RAM phones.</string>
+    <string name="catalog_desc_minicpm5_2b">Official OpenBMB GGUF. Strong small-model chat quality.</string>
+    <string name="catalog_desc_smollm3_3b">Hugging Face\'s SmolLM3. Good reasoning for its size; needs roughly 6 GB free RAM.</string>
+    <string name="catalog_desc_llama_3_2_1b">Meta\'s smallest Llama 3.2 (Unsloth quant). Fastest way to try EdgeMind.</string>
+    <string name="catalog_desc_llama_3_2_3b">Meta\'s Llama 3.2 3B (Unsloth quant). Needs roughly 6 GB free RAM.</string>
+    <string name="catalog_desc_llama_3_2_11b_vision">Vision model run in text mode (community GGUF conversion; no Unsloth/official public GGUF). Largest download; needs 12 GB+ RAM.</string>
+    <string name="catalog_desc_moonshine_small">English speech-to-text (transcription). Small and fast; best for meeting/lecture recordings you then chat about.</string>
+    <string name="catalog_desc_parakeet_tdt">Multilingual speech-to-text (25 European languages, automatic language detection). Larger and slower than Moonshine.</string>
+    <string name="catalog_desc_pocket_tts_small">English text-to-speech for reading replies aloud. Ships with the built-in \"alba\" voice; no external phonemizer needed.</string>
+    <string name="catalog_desc_sd15_pruned_emaonly">Text-to-image at 512×512 on CPU. The classic SD1.5 checkpoint (diffusion, text encoder and VAE in one file). Image generation takes minutes per picture; keep the charger handy.</string>
+
+    <plurals name="chat_generated_tokens">
+        <item quantity="one">%1$d token</item>
+        <item quantity="other">%1$d tokens</item>
+    </plurals>
+    <plurals name="create_steps">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <plurals name="error_attachment_limit">
+        <item quantity="one">Up to %1$d attachment per message.</item>
+        <item quantity="other">Up to %1$d attachments per message.</item>
+    </plurals>
 </resources>

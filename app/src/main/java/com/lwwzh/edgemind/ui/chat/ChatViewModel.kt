@@ -6,6 +6,8 @@ import android.media.AudioTrack
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.data.AttachmentRepository
 import com.lwwzh.edgemind.core.data.ChatSession
@@ -37,6 +39,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 class ChatViewModel(private val container: AppContainer) : ViewModel() {
+
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        container.appContext.getString(id, *args)
 
     val sessions: StateFlow<List<ChatSession>> = container.chatRepository.sessions
 
@@ -164,7 +169,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Could not import attachments"
+                _errorMessage.value = e.message ?: str(R.string.error_could_not_import_attachments)
             } finally {
                 _importingAttachments.value = false
             }
@@ -195,7 +200,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                 throw e
             } catch (e: Throwable) {
                 if (showErrors) {
-                    _errorMessage.value = e.message ?: "Could not load the model"
+                    _errorMessage.value = e.message ?: str(R.string.error_could_not_load_model)
                 }
             }
         }
@@ -272,9 +277,10 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             AudioTask.TTS -> current.activeTtsModelPath
         }
         if (path.isNullOrBlank()) {
-            _errorMessage.value =
-                "No ${if (task == AudioTask.ASR) "transcription" else "speech"} model selected. " +
-                    "Download one under Models → Speech models, then load it."
+            _errorMessage.value = str(
+                if (task == AudioTask.ASR) R.string.error_no_transcription_model_selected
+                else R.string.error_no_speech_model_selected,
+            )
             return null
         }
         val local = container.modelRepository.localAudioModels.value.firstOrNull { it.path == path }
@@ -293,7 +299,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     fun transcribeAttachment(attachment: AttachmentRef) {
         if (_transcribingAttachmentId.value != null) return
         if (_isGenerating.value) {
-            _errorMessage.value = "Stop the current reply before transcribing."
+            _errorMessage.value = str(R.string.error_stop_reply_before_transcribing)
             return
         }
         stopSpeaking()
@@ -306,10 +312,10 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                 restoreLlmPath = (engineState.value as? EngineState.Loaded)?.modelPath
                     ?: current.activeModelPath?.takeIf { File(it).isFile }
                 val info = ensureAudioLoaded(AudioTask.ASR) ?: return@launch
-                check(info.supportsAsr) { "The loaded speech model cannot transcribe audio" }
+                check(info.supportsAsr) { str(R.string.error_speech_model_cannot_transcribe) }
                 val decoded = MediaDecoder.decodeAudio(File(attachment.path), ASR_SAMPLE_RATE)
                     ?: throw IllegalStateException(
-                        "Could not decode ${attachment.fileName} as audio."
+                        str(R.string.error_could_not_decode_audio, attachment.fileName)
                     )
                 val result = container.audioEngine.transcribe(
                     decoded.samples,
@@ -319,13 +325,17 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                 val text = result.text.trim()
                 if (text.isEmpty()) {
                     throw IllegalStateException(
-                        "No speech was detected in ${attachment.fileName}."
+                        str(R.string.error_no_speech_detected, attachment.fileName)
                     )
                 }
                 val session = currentSession.value ?: return@launch
                 val transcript = ChatMessage(
                     role = Role.USER,
-                    content = transcriptMessageContent(attachment.fileName, text),
+                    content = transcriptMessageContent(
+                        container.appContext.getString(R.string.chat_transcript_heading),
+                        attachment.fileName,
+                        text,
+                    ),
                 )
                 container.chatRepository.saveSession(
                     session.copy(messages = session.messages + transcript)
@@ -334,7 +344,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Transcription failed"
+                _errorMessage.value = e.message ?: str(R.string.error_transcription_failed)
             } finally {
                 _transcribingAttachmentId.value = null
                 transcriptionJob = null
@@ -358,7 +368,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             _speakingKey.value = key
             try {
                 val info = ensureAudioLoaded(AudioTask.TTS) ?: return@launch
-                check(info.supportsTts) { "The loaded speech model cannot speak" }
+                check(info.supportsTts) { str(R.string.error_speech_model_cannot_speak) }
                 val current = container.settingsRepository.settings.first()
                 val params = SynthesisParams(
                     voiceId = current.ttsVoice,
@@ -375,7 +385,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 // User pressed stop: nothing to surface.
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Read-aloud failed"
+                _errorMessage.value = e.message ?: str(R.string.error_read_aloud_failed)
             } finally {
                 releaseAudioTrack()
                 _speakingKey.value = null
@@ -421,7 +431,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             .setBufferSizeInBytes(minBuffer)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
-        check(track.state == AudioTrack.STATE_INITIALIZED) { "Audio output is not available" }
+        check(track.state == AudioTrack.STATE_INITIALIZED) { str(R.string.error_audio_output_unavailable) }
         track.play()
         audioTrack = track
         audioTrackRate = sampleRate
@@ -436,7 +446,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                 samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING,
             )
             if (written < 0) {
-                throw IllegalStateException("Audio playback failed (error $written)")
+                throw IllegalStateException(str(R.string.error_audio_playback_failed, written))
             }
             offset += written
         }
@@ -509,7 +519,7 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 // User pressed stop: keep whatever was generated.
             } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: "Generation failed"
+                _errorMessage.value = e.message ?: str(R.string.error_generation_failed)
             } finally {
                 _isGenerating.value = false
                 _streamingText.value = null
@@ -562,8 +572,8 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
          * Shapes a transcript into the user message appended after transcription,
          * so the stored chat reads naturally and the LLM can quote/reason over it.
          */
-        fun transcriptMessageContent(fileName: String, transcript: String): String =
-            "Transcript of attached audio \"$fileName\":\n\n${transcript.trim()}"
+        fun transcriptMessageContent(format: String, fileName: String, transcript: String): String =
+            String.format(format, fileName, transcript.trim())
 
         /**
          * Reduces Markdown to speakable plain text: links keep their label,

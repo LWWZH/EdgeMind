@@ -1,6 +1,7 @@
 package com.lwwzh.edgemind.di
 
 import android.content.Context
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.data.AttachmentRepository
 import com.lwwzh.edgemind.core.data.ChatRepository
 import com.lwwzh.edgemind.core.data.SettingsRepository
@@ -32,6 +33,8 @@ import java.io.File
  * OOM kill mid-range phones.
  */
 class AppContainer(context: Context) {
+
+    val appContext: Context = context.applicationContext
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -102,7 +105,7 @@ class AppContainer(context: Context) {
         val loaded = sdEngine.state.value as? SdEngineState.Loaded
         if (loaded != null && loaded.modelPath == spec.primaryPath) return
         val primary = spec.primaryPath
-        require(primary != null && File(primary).isFile) { "Image model file is missing" }
+        require(primary != null && File(primary).isFile) { appContext.getString(R.string.error_image_model_file_missing) }
         loadSdModel(spec, threadCount)
     }
 
@@ -120,7 +123,7 @@ class AppContainer(context: Context) {
     suspend fun ensureAudioModelLoaded(modelPath: String, familyHint: String?, threadCount: Int) {
         val loaded = audioEngine.state.value as? AudioEngineState.Loaded
         if (loaded != null && loaded.modelPath == modelPath) return
-        require(File(modelPath).isFile) { "Speech model file is missing: $modelPath" }
+        require(File(modelPath).isFile) { appContext.getString(R.string.error_speech_model_file_missing, modelPath) }
         loadAudioModel(modelPath, familyHint, threadCount)
     }
 }

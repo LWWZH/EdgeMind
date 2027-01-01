@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import kotlinx.coroutines.Dispatchers
@@ -37,13 +38,13 @@ class AttachmentRepository(context: Context) {
             val errors = mutableListOf<String>()
             for (uri in uris) {
                 if (imported.size >= maxTotal) {
-                    errors += "Up to $maxTotal attachments per message."
+                    errors += appContext.resources.getQuantityString(R.plurals.error_attachment_limit, maxTotal, maxTotal)
                     break
                 }
                 try {
                     imported += importOne(uri)
                 } catch (e: Exception) {
-                    errors += (e.message ?: "Could not import a file")
+                    errors += (e.message ?: appContext.getString(R.string.error_could_not_import_a_file))
                 }
             }
             AttachmentImportResult(imported, errors)
@@ -75,13 +76,17 @@ class AttachmentRepository(context: Context) {
                         output.flush()
                         target.delete()
                         throw IOException(
-                            "\"$displayName\" is larger than ${MAX_FILE_BYTES / (1024 * 1024)} MB and was skipped."
+                            appContext.getString(
+                                R.string.error_file_too_large,
+                                displayName,
+                                MAX_FILE_BYTES / (1024 * 1024),
+                            )
                         )
                     }
                     output.write(buffer, 0, read)
                 }
             }
-        } ?: throw IOException("Could not open \"$displayName\"")
+        } ?: throw IOException(appContext.getString(R.string.error_could_not_open_file, displayName))
 
         val extractedText = if (kind == AttachmentKind.TEXT) {
             extractText(target)
@@ -132,7 +137,7 @@ class AttachmentRepository(context: Context) {
         displayName: String,
     ): AttachmentRef = withContext(Dispatchers.IO) {
         require(width > 0 && height > 0 && rgb.size == width * height * 3) {
-            "Generated image has unexpected dimensions"
+            appContext.getString(R.string.error_generated_image_dimensions)
         }
         val bitmap = rgbToBitmap(rgb, width, height)
         try {
@@ -141,7 +146,7 @@ class AttachmentRepository(context: Context) {
             val target = File(attachmentsDir, "$id-$safeName")
             target.outputStream().use { output ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                    "Could not encode the generated image as PNG"
+                    appContext.getString(R.string.error_could_not_encode_png)
                 }
             }
             AttachmentRef(

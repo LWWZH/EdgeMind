@@ -62,7 +62,7 @@ class SdEngineTest {
             id = "test-pack",
             title = "Test pack",
             family = "Test",
-            description = "test",
+            descriptionRes = R.string.app_name,
             files = listOf(
                 SdFileEntry("model.safetensors", "https://example.com/m", 10L, SdFileRole.MODEL),
                 SdFileEntry("vae.safetensors", "https://example.com/v", 5L, SdFileRole.VAE),
@@ -83,7 +83,7 @@ class SdEngineTest {
             id = "test-split",
             title = "Test split",
             family = "Test",
-            description = "test",
+            descriptionRes = R.string.app_name,
             files = listOf(
                 SdFileEntry("clip_l.safetensors", "https://example.com/l", 1L, SdFileRole.CLIP_L),
                 SdFileEntry("diffusion.gguf", "https://example.com/d", 1L, SdFileRole.DIFFUSION_MODEL),

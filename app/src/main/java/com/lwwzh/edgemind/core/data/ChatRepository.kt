@@ -1,6 +1,7 @@
 package com.lwwzh.edgemind.core.data
 
 import android.content.Context
+import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
@@ -17,7 +18,7 @@ import java.util.UUID
 
 data class ChatSession(
     val id: String = UUID.randomUUID().toString(),
-    val title: String = "New chat",
+    val title: String = "",
     val modelPath: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis(),
@@ -32,7 +33,9 @@ data class ChatSession(
  */
 class ChatRepository(context: Context) {
 
-    private val file: File = File(context.applicationContext.filesDir, "chats.json")
+    private val appContext: Context = context.applicationContext
+
+    private val file: File = File(appContext.filesDir, "chats.json")
 
     private val _sessions = MutableStateFlow<List<ChatSession>>(emptyList())
     val sessions: StateFlow<List<ChatSession>> = _sessions.asStateFlow()
@@ -51,7 +54,7 @@ class ChatRepository(context: Context) {
                     val msgs = obj.optJSONArray("messages") ?: JSONArray()
                     ChatSession(
                         id = obj.getString("id"),
-                        title = obj.optString("title", "New chat"),
+                        title = obj.optString("title", appContext.getString(R.string.chat_new_chat)),
                         modelPath = obj.optString("modelPath").ifBlank { null },
                         createdAtMillis = obj.optLong("createdAt", 0L),
                         updatedAtMillis = obj.optLong("updatedAt", 0L),
@@ -92,7 +95,7 @@ class ChatRepository(context: Context) {
     }
 
     suspend fun createSession(modelPath: String?): ChatSession {
-        val session = ChatSession(modelPath = modelPath)
+        val session = ChatSession(title = appContext.getString(R.string.chat_new_chat), modelPath = modelPath)
         updateSessions { listOf(session) + it }
         return session
     }
@@ -111,7 +114,7 @@ class ChatRepository(context: Context) {
 
     suspend fun clearMessages(id: String) {
         val target = _sessions.value.firstOrNull { it.id == id } ?: return
-        saveSession(target.copy(messages = emptyList(), title = "New chat"))
+        saveSession(target.copy(messages = emptyList(), title = appContext.getString(R.string.chat_new_chat)))
     }
 
     private suspend fun updateSessions(transform: (List<ChatSession>) -> List<ChatSession>) {
