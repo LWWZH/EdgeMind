@@ -230,7 +230,7 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
             image.width,
             image.height,
             appContext.resources.getQuantityString(R.plurals.create_steps, req.steps, req.steps),
-            appContext.getString(R.string.create_cfg_value, "%.1f".format(req.cfgScale)),
+            appContext.getString(R.string.create_cfg_value, String.format(appContext.resources.configuration.locales[0], "%.1f", req.cfgScale)),
             image.seed,
             appContext.getString(req.sampler.labelRes),
         )

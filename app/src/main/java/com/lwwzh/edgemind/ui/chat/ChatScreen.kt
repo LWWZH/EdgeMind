@@ -104,6 +104,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -128,7 +129,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 /** True when the last item is visible and its bottom is within tolerance of the viewport end. */
 private fun LazyListState.isAtBottom(): Boolean {
@@ -991,6 +991,7 @@ private fun MessageBubble(
     val isUser = message.role == Role.USER
     val context = LocalContext.current
     val clipboardLabel = stringResource(R.string.chat_clipboard_label)
+    val locale = LocalConfiguration.current.locales[0]
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
@@ -1085,7 +1086,7 @@ private fun MessageBubble(
                         val tokensPerSecondText = message.tokensPerSecond?.let {
                             stringResource(
                                 R.string.chat_tokens_per_second,
-                                String.format(Locale.US, "%.1f", it),
+                                String.format(locale, "%.1f", it),
                             )
                         }
                         val generatedTokensText = message.generatedTokens?.let {
