@@ -38,7 +38,7 @@ data class AppSettings(
     val ttsSpeed: Float = 1.0f,
     /** Primary weights file of the last loaded image model; null when none was loaded. */
     val activeSdModelPath: String? = null,
-    /** Last-used image generation defaults (Create tab). */
+    /** Last-used image generation defaults (Visual Studio → Image). */
     val sdWidth: Int = 512,
     val sdHeight: Int = 512,
     val sdSteps: Int = 20,

@@ -9,9 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Three-studio navigation** — the four flat tabs become Text Studio
+  (文枢台), Audio Studio (声创台) and Visual Studio (视界台), each with a
+  mode dropdown at the top (Chat/Agent Work, Speech/Music, Image/Video;
+  Agent Work, Music and Video are "Coming soon" placeholders). Models and
+  Settings open from the header of every studio, model buttons jump to the
+  matching Models section, and each studio remembers its selected mode.
+  Audio Studio gains a standalone **Speech** mode (file transcription with
+  copy/send-to-chat, typed read-aloud) sharing its engine logic with the
+  in-Chat Transcribe/read-aloud shortcuts. Switching studios never loads
+  or unloads an engine by itself, and in-flight chat/image/speech work
+  continues in the background.
 - **On-device image generation (stable-diffusion.cpp)** — a third native
   engine (`libedgemind_sd`, pinned upstream submodule, ggml symbols hidden)
-  behind a new **Create** tab: text-to-image with prompt/negative prompt,
+  behind **Visual Studio → Image**: text-to-image with prompt/negative prompt,
   size presets, bounded steps/CFG/sampler/seed controls, live progress and
   cancel. SD v1.5 downloads as a catalog package from the Models tab
   (CreativeML Open RAIL-M); results save into chat as assistant image
@@ -21,7 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   alongside llama.cpp, with ggml symbols hidden so the two engines coexist in
   one process. Attach an audio recording and tap Transcribe to get a verbatim
   transcript inserted into the chat (works with text-only LLMs), and tap the
-  speaker on any assistant reply to hear it read aloud. Speech models
+  speaker on any assistant reply to hear it read aloud — or use the
+  standalone Audio Studio → Speech mode. Speech models
   (Moonshine/Parakeet ASR, PocketTTS TTS) download as multi-file packages from
   the Models tab with license metadata; only one heavy engine stays resident
   at a time to bound memory use.

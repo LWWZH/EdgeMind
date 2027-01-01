@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -64,8 +66,10 @@ import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
 import com.lwwzh.edgemind.core.models.LocalSdModel
 import com.lwwzh.edgemind.core.models.SdCatalogModel
+import com.lwwzh.edgemind.ui.ModelsSection
 import com.lwwzh.edgemind.ui.formatBytes
 import com.lwwzh.edgemind.ui.formatParamCount
+import com.lwwzh.edgemind.ui.modelsSectionIndex
 import java.io.File
 import java.util.Locale
 
@@ -74,6 +78,9 @@ import java.util.Locale
 fun ModelsScreen(
     viewModel: ModelsViewModel,
     modifier: Modifier = Modifier,
+    section: ModelsSection = ModelsSection.TEXT,
+    sectionRequestId: Int = 0,
+    onClose: (() -> Unit)? = null,
 ) {
     val localModels by viewModel.localModels.collectAsStateWithLifecycle()
     val localAudioModels by viewModel.localAudioModels.collectAsStateWithLifecycle()
@@ -90,6 +97,28 @@ fun ModelsScreen(
         errorMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.consumeError()
+        }
+    }
+
+    // Section-aware entry (issue #4): scroll to the requested engine section
+    // whenever a studio CTA re-requests it (requestId changes even for the
+    // same section). Index math mirrors the LazyColumn order below and is
+    // pinned by StudioNavTest.
+    val listState = rememberLazyListState()
+    LaunchedEffect(section, sectionRequestId) {
+        val index = modelsSectionIndex(
+            section = section,
+            localTextCount = localModels.size,
+            localAudioCount = localAudioModels.size,
+            localSdCount = localSdModels.size,
+            llmGroupSizes = viewModel.catalog.groupBy { it.family }.values.map { it.size },
+            audioGroupSizes = viewModel.audioCatalog.groupBy { it.task }.values.map { it.size },
+        )
+        try {
+            listState.scrollToItem(index)
+        } catch (e: IllegalArgumentException) {
+            // Anchor outside the current item count (lists still refreshing);
+            // the section header remains reachable by scrolling.
         }
     }
 
@@ -115,10 +144,24 @@ fun ModelsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.nav_models)) }, windowInsets = WindowInsets(0, 0, 0, 0))
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_models)) },
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                navigationIcon = {
+                    if (onClose != null) {
+                        IconButton(onClick = onClose) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_close),
+                            )
+                        }
+                    }
+                },
+            )
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),

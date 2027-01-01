@@ -9,6 +9,7 @@ import com.lwwzh.edgemind.core.model.Role
 import com.lwwzh.edgemind.core.models.AudioFileEntry
 import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.AudioCatalogModel
+import com.lwwzh.edgemind.ui.audio.SpeechText
 import com.lwwzh.edgemind.ui.chat.ChatViewModel
 import com.lwwzh.edgemind.ui.formatBytes
 import org.junit.Assert.assertEquals
@@ -114,7 +115,7 @@ class ChatViewModelTest {
 
     @Test
     fun transcript_shapedAsUserMessage() {
-        val content = ChatViewModel.transcriptMessageContent(
+        val content = SpeechText.transcriptMessageContent(
             "Transcript of attached audio \"%1\$s\":\n\n%2\$s",
             "meeting.m4a",
             "  hello world  ",
@@ -124,7 +125,7 @@ class ChatViewModelTest {
 
     @Test
     fun speech_stripsMarkdownMarkers() {
-        val spoken = ChatViewModel.stripMarkdownForSpeech(
+        val spoken = SpeechText.stripMarkdownForSpeech(
             "# Title\n\nSome **bold** and [a link](https://example.com) here.\n" +
                 "- first item\n2. second\n\n| A | B |\n|---|---|\n| 1 | 2 |"
         )
@@ -135,7 +136,7 @@ class ChatViewModelTest {
     fun speech_chunksPackWholeSentences() {
         // 40 is the minimum chunk size; the first two sentences pack together,
         // the third would overflow and starts a new chunk.
-        val chunks = ChatViewModel.chunkForSpeech(
+        val chunks = SpeechText.chunkForSpeech(
             "Alpha one here. Beta two here! Gamma three?", maxChars = 40,
         )
         assertEquals(listOf("Alpha one here. Beta two here!", "Gamma three?"), chunks)
@@ -144,7 +145,7 @@ class ChatViewModelTest {
     @Test
     fun speech_chunksSplitOverlongSentence() {
         val text = "alpha beta gamma delta epsilon zeta eta theta"
-        val chunks = ChatViewModel.chunkForSpeech(text, maxChars = 40)
+        val chunks = SpeechText.chunkForSpeech(text, maxChars = 40)
         assertTrue(chunks.size > 1)
         assertTrue(chunks.all { it.length <= 40 })
         assertEquals(text, chunks.joinToString(" "))

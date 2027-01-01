@@ -53,6 +53,7 @@ import com.lwwzh.edgemind.core.inference.SdEngineState
 import com.lwwzh.edgemind.core.inference.SdGenerationRequest
 import com.lwwzh.edgemind.core.inference.SdSampler
 import com.lwwzh.edgemind.core.model.AttachmentRef
+import com.lwwzh.edgemind.ui.ModelsSection
 import java.io.File
 
 private data class SizePreset(val label: String, val width: Int, val height: Int)
@@ -69,7 +70,7 @@ private val SIZE_PRESETS = listOf(
 @Composable
 fun CreateScreen(
     viewModel: CreateViewModel,
-    onOpenModels: () -> Unit,
+    onOpenModels: (ModelsSection) -> Unit,
     onSaveToChat: (content: String, attachment: AttachmentRef) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +102,7 @@ fun CreateScreen(
         // Root Scaffold in EdgeMindNav already applies window insets once.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.nav_create)) }, windowInsets = WindowInsets(0, 0, 0, 0))
+            TopAppBar(title = { Text(stringResource(R.string.mode_image)) }, windowInsets = WindowInsets(0, 0, 0, 0))
         },
     ) { padding ->
         Column(
@@ -156,7 +157,7 @@ fun CreateScreen(
                     }
                     if (selectedModel == null) {
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = onOpenModels) { Text(stringResource(R.string.common_open_models)) }
+                        OutlinedButton(onClick = { onOpenModels(ModelsSection.IMAGE) }) { Text(stringResource(R.string.common_open_models)) }
                     }
                 }
             }

@@ -118,6 +118,9 @@ import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
 import com.lwwzh.edgemind.core.model.Role
+import com.lwwzh.edgemind.ui.ModelsSection
+import com.lwwzh.edgemind.ui.audio.SpeechText
+import com.lwwzh.edgemind.ui.audio.SpeechViewModel
 import com.lwwzh.edgemind.ui.formatBytes
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
@@ -143,7 +146,8 @@ private fun LazyListState.isAtBottom(): Boolean {
 @Composable
 fun ChatScreen(
     viewModel: ChatViewModel,
-    onOpenModels: () -> Unit,
+    speechViewModel: SpeechViewModel,
+    onOpenModels: (ModelsSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val session by viewModel.currentSession.collectAsStateWithLifecycle()
@@ -152,6 +156,8 @@ fun ChatScreen(
     val streamingText by viewModel.streamingText.collectAsStateWithLifecycle()
     val isGenerating by viewModel.isGenerating.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    // Read-aloud failures surface on the shared SpeechViewModel.
+    val speechErrorMessage by speechViewModel.errorMessage.collectAsStateWithLifecycle()
     val pendingAttachments by viewModel.pendingAttachments.collectAsStateWithLifecycle()
     val importingAttachments by viewModel.importingAttachments.collectAsStateWithLifecycle()
     val transcribingAttachmentId by viewModel.transcribingAttachmentId.collectAsStateWithLifecycle()
@@ -172,10 +178,17 @@ fun ChatScreen(
             viewModel.consumeError()
         }
     }
+    LaunchedEffect(speechErrorMessage) {
+        speechErrorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            speechViewModel.consumeError()
+        }
+    }
 
     val loaded = engineState as? EngineState.Loaded
     val isLoadingModel = engineState is EngineState.Loading
-    var input by remember { mutableStateOf("") }
+    // Draft lives in the ViewModel so it survives studio/mode switches.
+    val input by viewModel.draftInput.collectAsStateWithLifecycle()
     var menuExpanded by remember { mutableStateOf(false) }
     var showSessions by remember { mutableStateOf(false) }
 
@@ -241,7 +254,7 @@ fun ChatScreen(
     fun sendInput() {
         if ((input.isBlank() && pendingAttachments.isEmpty()) || isGenerating || loaded == null) return
         val text = input
-        input = ""
+        viewModel.clearDraftInput()
         stickToBottom = true
         viewModel.send(text)
     }
@@ -265,7 +278,7 @@ fun ChatScreen(
                     }
                 },
                 title = {
-                    // Model switcher pill: tapping jumps to the Models tab.
+                    // Model switcher pill: tapping jumps to the Models screen (text section).
                     val (pillLabel, pillContainer, pillContent) = when (val state = engineState) {
                         is EngineState.Loaded -> Triple(
                             state.info.description,
@@ -289,7 +302,7 @@ fun ChatScreen(
                         )
                     }
                     Surface(
-                        onClick = onOpenModels,
+                        onClick = { onOpenModels(ModelsSection.TEXT) },
                         shape = CircleShape,
                         color = pillContainer,
                         contentColor = pillContent,
@@ -386,7 +399,7 @@ fun ChatScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = onOpenModels) {
+                            TextButton(onClick = { onOpenModels(ModelsSection.TEXT) }) {
                                 Text(stringResource(R.string.common_go_to_models))
                             }
                         }
@@ -444,7 +457,7 @@ fun ChatScreen(
                             }
                             BasicTextField(
                                 value = input,
-                                onValueChange = { input = it },
+                                onValueChange = viewModel::onDraftInputChange,
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(vertical = 9.dp),
@@ -551,7 +564,7 @@ fun ChatScreen(
                             } else {
                                 null
                             },
-                            isSpeaking = speakingKey == ChatViewModel.messageSpeechKey(message),
+                            isSpeaking = speakingKey == SpeechText.messageSpeechKey(message),
                         )
                     }
                     if (hasStreaming) {
@@ -1144,7 +1157,7 @@ private fun MessageBubble(
 @Composable
 private fun EmptyChatState(
     modelLoaded: Boolean,
-    onOpenModels: () -> Unit,
+    onOpenModels: (ModelsSection) -> Unit,
     onSuggestion: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1182,7 +1195,7 @@ private fun EmptyChatState(
         )
         if (!modelLoaded) {
             Spacer(Modifier.height(20.dp))
-            OutlinedButton(onClick = onOpenModels) {
+            OutlinedButton(onClick = { onOpenModels(ModelsSection.TEXT) }) {
                 Text(stringResource(R.string.common_go_to_models))
             }
         } else {

@@ -31,6 +31,13 @@
 
 ## Features
 
+- **Three studios** — the bottom bar switches between **Text Studio**
+  (文枢台), **Audio Studio** (声创台) and **Visual Studio** (视界台); each
+  studio picks its mode from the dropdown at the top (Chat/Agent Work,
+  Speech/Music, Image/Video). Agent Work, Music and Video are marked
+  "Coming soon" placeholders for now. Models and Settings open from the
+  icons at the top of every studio, and each studio's model buttons jump
+  to the matching Models section.
 - **Chat** — streaming token generation, stop/regenerate, copy replies,
   conversation history, measured tok/s per reply. Stick-to-bottom scrolling
   that releases while you scroll up during generation.
@@ -46,9 +53,12 @@
     engine (tap Transcribe on an audio attachment), and that transcript
     joins the chat so any text model can answer questions about it;
   - other files (incl. PDF) appear as chips that open in external apps.
-- **Read aloud** — the speaker button on any assistant reply speaks it with
-  the on-device PocketTTS voice (audio.cpp); tap again to stop.
-- **Create images** — the Create tab generates pictures on-device with
+- **Read aloud / transcribe** — the speaker button on any assistant reply
+  speaks it with the on-device PocketTTS voice (audio.cpp); tap again to
+  stop. The standalone **Audio Studio → Speech** mode transcribes a picked
+  audio file (copy the transcript or send it into the Text Studio chat) and
+  reads typed text aloud.
+- **Create images** — Visual Studio's Image mode generates pictures on-device with
   stable-diffusion.cpp (SD v1.5 in v1): prompt + negative prompt, size presets,
   steps/CFG/sampler/seed controls, live progress and cancel. Results can be
   saved into the chat as an assistant image message or shared as a PNG.
@@ -127,8 +137,9 @@ apps, or pick a smaller one.
 
 ## Using EdgeMind
 
-1. **Get a model** — open the **Models** tab and download one from the
-   catalog (Wi-Fi recommended for the larger ones), or tap
+1. **Get a model** — tap the memory icon at the top right (available in
+   every studio) to open **Models**, and download one from the catalog
+   (Wi-Fi recommended for the larger ones), or tap
    *Import .gguf from device* to use a file you already have.
 2. **Load it** — tap *Load* on the model. The model pill at the top of
    the chat always shows what is loaded; tapping it jumps back to Models.
@@ -145,7 +156,13 @@ apps, or pick a smaller one.
    sampled video frames, and audio are understood by multimodal models
    with their projector downloaded; other files (including PDFs) open
    in their usual apps.
-5. **Tune it** — in **Settings**, set a system prompt (the assistant's
+5. **Speech & images** — in **Audio Studio → Speech**, pick an audio file
+   to transcribe it, or type text and tap *Speak* to hear it read aloud;
+   a transcript can be copied or sent into the active chat. In
+   **Visual Studio → Image**, describe a picture and tap *Generate*, then
+   save the result into the chat or share it as a PNG.
+6. **Tune it** — in **Settings** (gear icon, top right of every studio),
+   set a system prompt (the assistant's
    standing instructions), adjust creativity (temperature/top-P/top-K),
    reply length, context size (longer memory vs. more RAM), and CPU
    threads (more threads = faster replies, more battery/heat). Context
@@ -243,7 +260,7 @@ Single `:app` module, layered packages under `com.lwwzh.edgemind`:
 | `core/inference` | `LlmEngine` / `AudioEngine` / `SdEngine` interfaces and their JNI implementations (single-threaded dispatchers; token streaming for chat, PCM buffers for speech, RGB frames for images) |
 | `core/data` | DataStore settings; JSON-file chat/attachment persistence; attachment import |
 | `core/models` | GGUF catalog, resumable downloader, sideload import |
-| `ui/chat`, `ui/create`, `ui/models`, `ui/settings` | Compose screens + ViewModels (Material 3) |
+| `ui/chat`, `ui/create`, `ui/models`, `ui/settings`, `ui/audio` | Compose screens + ViewModels (Material 3); `ui/EdgeMindNav` hosts the three studios (Text/Audio/Visual) with per-studio mode dropdowns and Models/Settings overlays |
 | `di` | Manual app-scope container (holds the loaded model across navigation) |
 
 Design notes:
@@ -283,9 +300,12 @@ Design notes:
 - Speech transcription uses fixed 30-second chunking rather than VAD; very
   long recordings are capped at 10 minutes by the audio decoder. Microphone
   dictation is not included yet.
-- Image generation (Create tab) is text-to-image only, with one SD v1.5-class
+- Image generation (Visual Studio → Image) is text-to-image only, with one SD v1.5-class
   checkpoint in the catalog; no img2img/inpainting/ControlNet/LoRA, and CPU
   generation takes minutes per image.
+- Agent Work (Text Studio), Music (Audio Studio) and Video (Visual Studio)
+  are placeholders only — they show a "Coming soon" state and load no engine
+  until their engines land.
 - No x86_64 build — emulators are unsupported for now.
 - CPU inference only; Vulkan/OpenCL acceleration and other ggml CPU
   dispatch variants are future experiments.

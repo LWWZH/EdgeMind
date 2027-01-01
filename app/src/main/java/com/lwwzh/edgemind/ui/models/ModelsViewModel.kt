@@ -192,7 +192,7 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
                 container.loadSdModel(model.toSpec(), current.threadCount)
                 container.settingsRepository.update { settings ->
                     var next = settings.copy(activeSdModelPath = model.primaryPath)
-                    // Apply the checkpoint's recommended defaults for the Create tab.
+                    // Apply the checkpoint's recommended defaults for Visual Studio → Image.
                     model.catalog?.let { catalog ->
                         next = next.copy(
                             sdSteps = catalog.defaultSteps,

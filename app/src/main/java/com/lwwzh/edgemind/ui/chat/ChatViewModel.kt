@@ -1,8 +1,5 @@
 package com.lwwzh.edgemind.ui.chat
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,23 +9,17 @@ import com.lwwzh.edgemind.core.data.AppSettings
 import com.lwwzh.edgemind.core.data.AttachmentRepository
 import com.lwwzh.edgemind.core.data.ChatSession
 import com.lwwzh.edgemind.core.inference.AudioEngineState
-import com.lwwzh.edgemind.core.inference.AudioModelInfo
 import com.lwwzh.edgemind.core.inference.EngineState
-import com.lwwzh.edgemind.core.inference.MediaDecoder
 import com.lwwzh.edgemind.core.inference.SdEngineState
-import com.lwwzh.edgemind.core.inference.SynthesisParams
-import com.lwwzh.edgemind.core.inference.TranscriptionParams
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
 import com.lwwzh.edgemind.core.model.Role
-import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.di.AppContainer
+import com.lwwzh.edgemind.ui.audio.SpeechText
+import com.lwwzh.edgemind.ui.audio.SpeechViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +29,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 
-class ChatViewModel(private val container: AppContainer) : ViewModel() {
+class ChatViewModel(
+    private val container: AppContainer,
+    /** Shared speech engine logic, also backing the Audio Studio Speech mode. */
+    val speechViewModel: SpeechViewModel = SpeechViewModel(container),
+) : ViewModel() {
 
     private fun str(@StringRes id: Int, vararg args: Any): String =
         container.appContext.getString(id, *args)
@@ -52,11 +47,11 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
 
     val audioEngineState: StateFlow<AudioEngineState> = container.audioEngine.state
 
-    private val _transcribingAttachmentId = MutableStateFlow<String?>(null)
-    val transcribingAttachmentId: StateFlow<String?> = _transcribingAttachmentId
+    // Speech state lives in the shared SpeechViewModel (issue #4); these
+    // aliases keep ChatScreen's collection sites unchanged.
+    val transcribingAttachmentId: StateFlow<String?> = speechViewModel.transcribingAttachmentId
 
-    private val _speakingKey = MutableStateFlow<String?>(null)
-    val speakingKey: StateFlow<String?> = _speakingKey
+    val speakingKey: StateFlow<String?> = speechViewModel.speakingKey
 
     private val _activeSessionId = MutableStateFlow<String?>(null)
     val activeSessionId: StateFlow<String?> = _activeSessionId
@@ -81,15 +76,20 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     val importingAttachments: StateFlow<Boolean> = _importingAttachments
 
     private var generationJob: Job? = null
-    private var transcriptionJob: Job? = null
-    private var speakingJob: Job? = null
     private var autoLoadAttemptedForPath: String? = null
 
-    @Volatile
-    private var audioTrack: AudioTrack? = null
+    // Draft input lives here (not in ChatScreen composition) so it survives
+    // studio/mode switches within the app session (issue #4, Phase 3).
+    private val _draftInput = MutableStateFlow("")
+    val draftInput: StateFlow<String> = _draftInput
 
-    @Volatile
-    private var audioTrackRate: Int = 0
+    fun onDraftInputChange(value: String) {
+        _draftInput.value = value
+    }
+
+    fun clearDraftInput() {
+        _draftInput.value = ""
+    }
 
     init {
         viewModelScope.launch {
@@ -267,71 +267,37 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     // ---- Speech (audio.cpp): transcribe attachments, read replies aloud ----
 
     /**
-     * Loads (or reuses) the selected model for [task] and returns its info.
-     * Returns null after setting [errorMessage] when no model is selected.
-     */
-    private suspend fun ensureAudioLoaded(task: AudioTask): AudioModelInfo? {
-        val current = container.settingsRepository.settings.first()
-        val path = when (task) {
-            AudioTask.ASR -> current.activeAsrModelPath
-            AudioTask.TTS -> current.activeTtsModelPath
-        }
-        if (path.isNullOrBlank()) {
-            _errorMessage.value = str(
-                if (task == AudioTask.ASR) R.string.error_no_transcription_model_selected
-                else R.string.error_no_speech_model_selected,
-            )
-            return null
-        }
-        val local = container.modelRepository.localAudioModels.value.firstOrNull { it.path == path }
-        val family = local?.family ?: container.modelRepository.audioCatalogForPath(path)?.family
-        container.ensureAudioModelLoaded(path, family, current.threadCount)
-        return (container.audioEngine.state.value as? AudioEngineState.Loaded)?.info
-    }
-
-    /**
-     * Transcribes an audio attachment with the selected ASR model and appends the
-     * transcript as a new user message, so the LLM can reason over it in later
-     * turns. The original message (and its placeholder semantics) is untouched.
-     * Loading ASR unloads the resident LLM (memory policy); the previously
-     * active LLM is reloaded afterwards when one was selected.
+     * Transcribes an audio attachment with the selected ASR model (shared
+     * [SpeechViewModel] logic) and appends the transcript as a new user
+     * message, so the LLM can reason over it in later turns. The original
+     * message (and its placeholder semantics) is untouched. Loading ASR
+     * unloads the resident LLM (memory policy); the previously active LLM is
+     * reloaded afterwards when one was selected. The standalone Speech mode
+     * path does not restore the LLM (see [SpeechViewModel.transcribeFile]).
      */
     fun transcribeAttachment(attachment: AttachmentRef) {
-        if (_transcribingAttachmentId.value != null) return
+        if (speechViewModel.isTranscribing.value) return
         if (_isGenerating.value) {
             _errorMessage.value = str(R.string.error_stop_reply_before_transcribing)
             return
         }
-        stopSpeaking()
-        transcriptionJob = viewModelScope.launch {
-            _transcribingAttachmentId.value = attachment.id
+        speechViewModel.stopSpeaking()
+        viewModelScope.launch {
             var restoreLlmPath: String? = null
             var appended = false
             try {
                 val current = container.settingsRepository.settings.first()
                 restoreLlmPath = (engineState.value as? EngineState.Loaded)?.modelPath
                     ?: current.activeModelPath?.takeIf { File(it).isFile }
-                val info = ensureAudioLoaded(AudioTask.ASR) ?: return@launch
-                check(info.supportsAsr) { str(R.string.error_speech_model_cannot_transcribe) }
-                val decoded = MediaDecoder.decodeAudio(File(attachment.path), ASR_SAMPLE_RATE)
-                    ?: throw IllegalStateException(
-                        str(R.string.error_could_not_decode_audio, attachment.fileName)
-                    )
-                val result = container.audioEngine.transcribe(
-                    decoded.samples,
-                    decoded.sampleRate,
-                    TranscriptionParams(),
-                )
-                val text = result.text.trim()
-                if (text.isEmpty()) {
-                    throw IllegalStateException(
-                        str(R.string.error_no_speech_detected, attachment.fileName)
-                    )
-                }
+                val text = speechViewModel.transcribeFile(
+                    File(attachment.path),
+                    attachment.fileName,
+                    attachment.id,
+                ) ?: return@launch
                 val session = currentSession.value ?: return@launch
                 val transcript = ChatMessage(
                     role = Role.USER,
-                    content = transcriptMessageContent(
+                    content = SpeechText.transcriptMessageContent(
                         container.appContext.getString(R.string.chat_transcript_heading),
                         attachment.fileName,
                         text,
@@ -346,8 +312,6 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
             } catch (e: Throwable) {
                 _errorMessage.value = e.message ?: str(R.string.error_transcription_failed)
             } finally {
-                _transcribingAttachmentId.value = null
-                transcriptionJob = null
                 if (appended && restoreLlmPath != null) {
                     loadModel(restoreLlmPath, showErrors = false)
                 }
@@ -355,123 +319,52 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** Toggles read-aloud for an assistant [message]; tapping again while speaking stops. */
+    /**
+     * Toggles read-aloud for an assistant [message] via the shared
+     * [SpeechViewModel]; tapping again while speaking stops. The
+     * stop-the-reply guard stays here: starting read-aloud is refused while
+     * a reply streams (toggling off is always allowed).
+     */
     fun speakMessage(message: ChatMessage) {
-        val key = messageSpeechKey(message)
-        if (_speakingKey.value == key) {
-            stopSpeaking()
+        if (speechViewModel.speakingKey.value == SpeechText.messageSpeechKey(message)) {
+            speechViewModel.stopSpeaking()
             return
         }
         if (_isGenerating.value) return
-        stopSpeaking()
-        speakingJob = viewModelScope.launch(Dispatchers.IO) {
-            _speakingKey.value = key
-            try {
-                val info = ensureAudioLoaded(AudioTask.TTS) ?: return@launch
-                check(info.supportsTts) { str(R.string.error_speech_model_cannot_speak) }
-                val current = container.settingsRepository.settings.first()
-                val params = SynthesisParams(
-                    voiceId = current.ttsVoice,
-                    speed = current.ttsSpeed,
-                )
-                val chunks = chunkForSpeech(stripMarkdownForSpeech(message.content))
-                for (chunkText in chunks) {
-                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                    container.audioEngine.synthesize(chunkText, params).collect { chunk ->
-                        val track = ensureAudioTrack(chunk.sampleRate)
-                        writePcm(track, chunk.samples)
-                    }
-                }
-            } catch (e: CancellationException) {
-                // User pressed stop: nothing to surface.
-            } catch (e: Throwable) {
-                _errorMessage.value = e.message ?: str(R.string.error_read_aloud_failed)
-            } finally {
-                releaseAudioTrack()
-                _speakingKey.value = null
-                speakingJob = null
-            }
-        }
+        speechViewModel.speakMessage(message)
     }
 
     fun stopSpeaking() {
-        container.audioEngine.requestStop()
-        speakingJob?.cancel()
-        speakingJob = null
-        // Pause/flush to unblock a WRITE_BLOCKING write on the IO thread.
-        audioTrack?.let { track ->
-            runCatching { track.pause() }
-            runCatching { track.flush() }
-        }
-    }
-
-    private fun ensureAudioTrack(sampleRate: Int): AudioTrack {
-        val existing = audioTrack
-        if (existing != null && audioTrackRate == sampleRate) return existing
-        releaseAudioTrack()
-        val minBuffer = AudioTrack.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_FLOAT,
-        ).coerceAtLeast(sampleRate * 4) // >= 1 s of F32 mono
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(sampleRate)
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(minBuffer)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-        check(track.state == AudioTrack.STATE_INITIALIZED) { str(R.string.error_audio_output_unavailable) }
-        track.play()
-        audioTrack = track
-        audioTrackRate = sampleRate
-        return track
-    }
-
-    private suspend fun writePcm(track: AudioTrack, samples: FloatArray) {
-        var offset = 0
-        while (offset < samples.size) {
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            val written = track.write(
-                samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING,
-            )
-            if (written < 0) {
-                throw IllegalStateException(str(R.string.error_audio_playback_failed, written))
-            }
-            offset += written
-        }
-    }
-
-    private fun releaseAudioTrack() {
-        audioTrack?.let { track ->
-            runCatching { track.pause() }
-            runCatching { track.flush() }
-            runCatching { track.stop() }
-            runCatching { track.release() }
-        }
-        audioTrack = null
-        audioTrackRate = 0
+        speechViewModel.stopSpeaking()
     }
 
     override fun onCleared() {
         stopSpeaking()
-        transcriptionJob?.cancel()
         super.onCleared()
     }
 
     /**
+     * Appends an externally produced user message (e.g. a transcript sent
+     * from the Audio Studio Speech mode) to the active session, creating one
+     * when needed. Does not start generation.
+     */
+    fun appendUserMessage(content: String) {
+        viewModelScope.launch {
+            val session = ensureSession()
+            val message = ChatMessage(role = Role.USER, content = content)
+            // Re-read the latest persisted copy so a reply finishing in the
+            // background is not overwritten by this append.
+            val latest = container.chatRepository.sessions.value
+                .firstOrNull { it.id == session.id } ?: session
+            container.chatRepository.saveSession(
+                latest.copy(messages = latest.messages + message)
+            )
+        }
+    }
+
+    /**
      * Appends an externally produced assistant message (e.g. an image generated
-     * on the Create tab) to the active session, creating one when needed.
+     * in Visual Studio) to the active session, creating one when needed.
      * Mirrors how [transcribeAttachment] appends its transcript.
      */
     fun appendAssistantMessage(content: String, attachment: AttachmentRef) {
@@ -482,8 +375,10 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
                 content = content,
                 attachments = listOf(attachment),
             )
+            val latest = container.chatRepository.sessions.value
+                .firstOrNull { it.id == session.id } ?: session
             container.chatRepository.saveSession(
-                session.copy(messages = session.messages + message)
+                latest.copy(messages = latest.messages + message)
             )
         }
     }
@@ -560,101 +455,6 @@ class ChatViewModel(private val container: AppContainer) : ViewModel() {
     companion object {
         /** Total extracted attachment text injected into one prompt, in characters. */
         const val MAX_ATTACHMENT_PROMPT_CHARS = 16_000
-
-        /** Sample rate the shipped ASR families consume (mono F32). */
-        const val ASR_SAMPLE_RATE = 16_000
-
-        /** Stable per-message key shared by the lazy list and read-aloud state. */
-        fun messageSpeechKey(message: ChatMessage): String =
-            "${message.timestampMillis}-${message.content.hashCode()}"
-
-        /**
-         * Shapes a transcript into the user message appended after transcription,
-         * so the stored chat reads naturally and the LLM can quote/reason over it.
-         */
-        fun transcriptMessageContent(format: String, fileName: String, transcript: String): String =
-            String.format(format, fileName, transcript.trim())
-
-        /**
-         * Reduces Markdown to speakable plain text: links keep their label,
-         * lists/headings/quotes lose their markers, table cells are joined with
-         * commas, and emphasis/code markers are dropped.
-         */
-        fun stripMarkdownForSpeech(markdown: String): String {
-            var inFence = false
-            val out = mutableListOf<String>()
-            for (rawLine in markdown.lineSequence()) {
-                if (rawLine.trimStart().startsWith("```")) {
-                    inFence = !inFence
-                    continue
-                }
-                var line = rawLine
-                if (!inFence) {
-                    // Images keep alt text; links keep their label.
-                    line = line.replace(Regex("!\\[([^]]*)]\\([^)]*\\)"), "$1")
-                    line = line.replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
-                    line = line.replace(Regex("^\\s*#{1,6}\\s+"), "")
-                    line = line.replace(Regex("^\\s*>\\s?"), "")
-                    line = line.replace(Regex("^\\s*([-*_+])\\s+"), "")
-                    line = line.replace(Regex("^\\s*\\d+[.)]\\s+"), "")
-                    if (line.trim().matches(Regex("^[|:+\\-\\s]+$")) && line.contains('-')) {
-                        continue // table separator row
-                    }
-                    if (line.contains('|')) {
-                        line = line.trim().trim('|')
-                            .split('|').joinToString(", ") { it.trim() }
-                    }
-                    line = line.replace("**", "").replace("__", "")
-                        .replace("~~", "").replace("`", "")
-                        .replace(Regex("(?<![\\w*])[*](?=[^\\s*])"), "")
-                        .replace(Regex("(?<=[^\\s*])[*](?![\\w*])"), "")
-                }
-                out += line
-            }
-            return out.joinToString("\n")
-                .replace(Regex("[ \\t]+"), " ")
-                .replace(Regex("\\n{3,}"), "\n\n")
-                .trim()
-        }
-
-        /**
-         * Splits [text] into speakable chunks of at most [maxChars], packing
-         * whole sentences where possible and hard-splitting overlong ones.
-         */
-        fun chunkForSpeech(text: String, maxChars: Int = 240): List<String> {
-            val limit = maxChars.coerceAtLeast(40)
-            val sentences = Regex("[^.!?\\n]+(?:[.!?]+['\")\\]]*\\s*|\\n+|$)")
-                .findAll(text)
-                .map { it.value.trim() }
-                .filter { it.isNotEmpty() }
-                .toList()
-            val chunks = mutableListOf<String>()
-            val current = StringBuilder()
-
-            fun flush() {
-                if (current.isNotEmpty()) {
-                    chunks += current.toString().trim()
-                    current.clear()
-                }
-            }
-
-            for (sentence in sentences) {
-                var rest = sentence
-                while (rest.length > limit) {
-                    flush()
-                    val cut = rest.lastIndexOf(' ', limit).takeIf { it > limit / 2 } ?: limit
-                    chunks += rest.substring(0, cut).trim()
-                    rest = rest.substring(cut).trim()
-                }
-                if (current.isNotEmpty() && current.length + 1 + rest.length > limit) {
-                    flush()
-                }
-                if (current.isNotEmpty()) current.append(' ')
-                current.append(rest)
-            }
-            flush()
-            return chunks
-        }
 
         /**
          * Inlines attachment content into the prompt copy of each message (stored

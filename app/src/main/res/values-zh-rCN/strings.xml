@@ -2,10 +2,25 @@
     <string name="app_name">EdgeMind</string>
 
     <!-- Navigation / common -->
-    <string name="nav_chat">聊天</string>
-    <string name="nav_create">创作</string>
     <string name="nav_models">模型</string>
     <string name="nav_settings">设置</string>
+    <string name="studio_text_bar">文枢台</string>
+    <string name="studio_audio_bar">声创台</string>
+    <string name="studio_visual_bar">视界台</string>
+    <string name="studio_text_full">文枢台 Text Studio</string>
+    <string name="studio_audio_full">声创台 Audio Studio</string>
+    <string name="studio_visual_full">视界台 Visual Studio</string>
+    <string name="mode_chat">聊天</string>
+    <string name="mode_agent_work">Agent 工作模式</string>
+    <string name="mode_speech">语音</string>
+    <string name="mode_music">音乐</string>
+    <string name="mode_image">图像</string>
+    <string name="mode_video">视频</string>
+    <string name="studio_mode_switch_cd">切换模式，当前模式：%1$s</string>
+    <string name="coming_soon_title">即将推出</string>
+    <string name="coming_soon_agent_body">Agent 工作模式将在文枢台中运行带工具的多步任务。</string>
+    <string name="coming_soon_music_body">音乐生成将在未来的版本中推出。</string>
+    <string name="coming_soon_video_body">视频生成将在未来的版本中推出。</string>
     <string name="common_cancel">取消</string>
     <string name="common_loaded">已加载</string>
     <string name="common_delete">删除</string>
@@ -120,7 +135,7 @@
     <string name="models_audio_loaded_note">聊天模型已卸载以释放内存。想继续聊天时，从上方重新加载即可。</string>
     <string name="models_image_on_device_header">本机图像模型</string>
     <string name="models_local_sd_meta">%1$s · %2$s</string>
-    <string name="models_sd_loaded_note">聊天模型已卸载以释放内存。可在“创作”标签页生成图像。</string>
+    <string name="models_sd_loaded_note">聊天模型已卸载以释放内存。可在“视界台”生成图像。</string>
     <string name="models_importing">正在导入...</string>
     <string name="models_import_button">从设备导入 .gguf</string>
     <string name="models_available_header">可下载</string>
@@ -146,6 +161,28 @@
     <string name="models_license">许可证：%1$s</string>
     <string name="models_recommended_defaults">推荐：%1$s · CFG %2$.1f · %3$s</string>
     <string name="models_download_progress">%1$s / %2$s（%3$d%%）</string>
+
+    <!-- Speech mode (Audio Studio) -->
+    <string name="speech_transcribe_title">转写音频</string>
+    <string name="speech_no_asr_model">尚未选择转写模型</string>
+    <string name="speech_no_tts_model">尚未选择语音模型</string>
+    <string name="speech_asr_help">请在“模型 → 语音模型”中下载一个转写模型，然后加载它。</string>
+    <string name="speech_tts_help">请在“模型 → 语音模型”中下载一个语音模型，然后加载它。</string>
+    <string name="speech_pick_audio_button">选择音频文件</string>
+    <string name="speech_transcribing">正在转写…</string>
+    <string name="speech_importing">正在导入音频…</string>
+    <string name="speech_transcript_title">转写结果</string>
+    <string name="speech_copy_transcript">复制转写</string>
+    <string name="speech_clipboard_label">转写结果</string>
+    <string name="speech_send_to_chat">发送到文枢台聊天</string>
+    <string name="speech_sent_to_chat">已发送到文枢台聊天</string>
+    <string name="speech_speak_title">朗读</string>
+    <string name="speech_text_to_speak_label">要朗读的文本</string>
+    <string name="speech_text_to_speak_placeholder">输入或粘贴要朗读的文本…</string>
+    <string name="speech_speak_button">朗读</string>
+    <string name="speech_stop_speaking_button">停止</string>
+    <string name="speech_speaking">正在朗读…</string>
+    <string name="speech_engine_note">同一时间仅保留一个重型引擎（聊天、语音或图像）。加载语音模型会卸载其他引擎。</string>
 
     <!-- Settings -->
     <string name="settings_appearance">外观</string>
@@ -176,7 +213,7 @@
     <string name="settings_speaking_speed">语速</string>
     <string name="settings_speaking_speed_help">语速在所加载模型支持时生效；有些模型使用固定语速。</string>
     <string name="settings_about_title">关于本工作站</string>
-    <string name="settings_about_body">文本生成通过 llama.cpp 在本地运行（ggml、CPU、arm64）。语音通过独立的原生引擎 audio.cpp 在本地运行：附加音频即可转写，或点击回复上的扬声器朗读。图像生成（stable-diffusion.cpp）仍在规划中。</string>
+    <string name="settings_about_body">文本生成通过 llama.cpp 在本地运行（ggml、CPU、arm64）。语音通过独立的原生引擎 audio.cpp 在本地运行：附加音频即可转写，或点击回复上的扬声器朗读。图像生成（stable-diffusion.cpp）在视界台中运行。</string>
     <string name="settings_edgemind_brand_cd">EdgeMind 品牌</string>
 
     <!-- Errors and engine/repository messages -->
