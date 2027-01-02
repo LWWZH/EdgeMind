@@ -49,7 +49,9 @@ Post in the maker's local daytime and stay online to reply for hours.
 READMEs) and `docs/assets/img/demo.mp4` (14 s) — recorded on a real
 device with Llama 3.2 1B loaded and **airplane mode on** (the OS status
 bar is cropped out of the shipped cut, matching the other studio
-captures): prompt → live streaming → completed reply at 19.1 tok/s.
+captures — the raw take stays local only, never published, since it
+shows the phone's personal status bar):
+prompt → live streaming → completed reply at 19.1 tok/s.
 Chat segment only; add Audio/Visual segments when those models are on
 the demo phone. Still to do for the full shot list above: the QS toggle
 itself (skipped here to avoid exposing the phone's Wi-Fi SSID/carrier
@@ -73,6 +75,9 @@ some OEMs — later `screenrecord` runs may truncate):
 adb shell settings put global airplane_mode_on 1   # or QS tile; restore after
 adb shell screenrecord --time-limit 30 --bit-rate 10000000 /sdcard/demo_raw.mp4
 # ... new chat → tap a suggestion → let the reply finish ...
+# crop=1272:2659:0:141 is this phone's geometry (141px status-bar inset at
+# 1272-wide source) — adjust the crop values for a different device/resolution.
+# Never ship the uncropped raw take: it contains the phone's personal status bar.
 ffmpeg -ss 1.8 -i demo_raw.mp4 -t 14 -map 0:v:0 \
   -vf "crop=1272:2659:0:141,scale=720:-2,fps=24,format=yuv420p" -c:v libx264 -crf 26 -preset medium \
   -movflags +faststart docs/assets/img/demo.mp4
