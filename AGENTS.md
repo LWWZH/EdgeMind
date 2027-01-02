@@ -115,6 +115,10 @@ navigation-compose**).
 
 ## Branding: Brand ≠ Logo
 
+- **Use Primary first.** If a surface has only one asset slot (no light/dark
+  variants), use the Primary Brand/Logo (`*_Primary_*_Reversed.png`). If a
+  surface accepts light and dark variants, pair them: Primary (Reversed) for
+  dark, Secondary (Standard) for light.
 - **Brand** = logo + name lockup (`branding/*_Brand_*.png`): use in-app only
   (Settings → About, reversed on dark / standard on light).
 - **Logo** = pure mark (`branding/*_Logo_*.png`): use for launcher icons and
@@ -123,8 +127,8 @@ navigation-compose**).
   adaptive/monochrome icons become solid squares. Icons in `mipmap-*` and
   downscaled copies in `drawable-nodpi/` are generated from these; regenerate
   all densities together. The README header crops (`docs/readme/brand-*.png`,
-  tight crops of the Primary/Secondary Brands) regenerate from `branding/`
-  the same way.
+  tight crops of the Primary and Secondary Brands) regenerate from
+  `branding/` the same way.
 
 ## Releases
 

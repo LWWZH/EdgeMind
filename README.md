@@ -330,7 +330,10 @@ card or Hugging Face page before redistributing.
 mark (`branding/*_Logo_*.png`). Launcher icons (`res/mipmap-*`) derive from
 the Logo; in-app, the Logo is the chat empty state and the Brand lockup is
 Settings → About (reversed on dark, standard on light). This README's
-header uses tight crops of the Primary/Secondary Brands in `docs/readme/`
+header uses tight crops in `docs/readme/` — Primary (Reversed) on GitHub
+dark, Secondary (Standard) on light — following the rule in `AGENTS.md`:
+Primary first for single-asset surfaces, Primary+Secondary pairs where a
+surface has light/dark variants
 (`brand-dark.png` showing on GitHub dark, `brand-light.png` on light, via
 the `#gh-dark-mode-only` / `#gh-light-mode-only` fragments — off GitHub,
 both stack; that's the accepted tradeoff) — regenerate them from
