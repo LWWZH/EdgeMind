@@ -28,10 +28,6 @@
   <a href="README.md">English</a> | <strong>简体中文</strong>
 </p>
 
-<p align="center">
-  <img src="docs/readme/studios.zh-CN.svg" alt="三个工作室——文枢台、声创台和视界台——完全在本机运行；下载一次模型，即可在飞行模式下使用" width="900">
-</p>
-
 **EdgeMind 是适用于 Android 的 AI 工作站，完全运行在你的设备上。**
 下载一次模型之后，聊天、读取文件、转写录音、
 朗读回复和生成图像等一切功能都可以在飞行模式下运行。你的聊天、
@@ -39,6 +35,10 @@
 
 <p align="center">
   <img src="docs/readme/app-ui.zh-CN.svg" alt="在手机上复刻的 EdgeMind 三个工作室真实界面：文枢台聊天（未加载模型）、声创台语音（转写与朗读卡片）和视界台图像生成（提示词与尺寸预设）" width="1000">
+</p>
+
+<p align="center">
+  <img src="docs/readme/studios.zh-CN.svg" alt="三个工作室——文枢台、声创台和视界台——完全在本机运行；下载一次模型，即可在飞行模式下使用" width="900">
 </p>
 
 > [!IMPORTANT]
