@@ -333,8 +333,8 @@ Settings → About (reversed on dark, standard on light). This README's
 header uses tight crops in `docs/readme/` — Primary (Reversed) on GitHub
 dark, Secondary (Standard) on light — following the rule in `AGENTS.md`:
 Primary first for single-asset surfaces, Primary+Secondary pairs where a
-surface has light/dark variants
-(`brand-dark.png` showing on GitHub dark, `brand-light.png` on light, via
+surface has light/dark variants (`brand-dark.png` showing on GitHub dark,
+`brand-light.png` on light, via
 the `#gh-dark-mode-only` / `#gh-light-mode-only` fragments — off GitHub,
 both stack; that's the accepted tradeoff) — regenerate them from
 `branding/` if the sources change.
