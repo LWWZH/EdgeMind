@@ -14,6 +14,8 @@
   <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><img src="https://img.shields.io/github/v/release/LWWZH/EdgeMind?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC" alt="最新版本"></a>
   <a href="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml"><img src="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-yellow.svg" alt="许可证：MIT"></a>
+  <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><img src="https://img.shields.io/github/downloads/LWWZH/EdgeMind/total?label=%E4%B8%8B%E8%BD%BD%E6%AC%A1%E6%95%B0" alt="下载次数"></a>
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="https://img.shields.io/website?url=https%3A%2F%2Flwwzh.github.io%2FEdgeMind%2F&label=%E5%AE%98%E7%BD%91" alt="官网"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-brightgreen" alt="Android 8.0 或更高版本">
   <img src="https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-arm64--v8a-brightgreen" alt="仅支持 arm64-v8a">
 </p>
@@ -22,6 +24,7 @@
   <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><strong>下载适用于 Android 的 EdgeMind</strong></a>
   · <a href="#which-model-should-i-pick">选择模型</a>
   · <a href="#for-developers">从源码构建</a>
+  · <a href="https://github.com/LWWZH/EdgeMind/stargazers">⭐ 在 GitHub 上 Star</a>
 </p>
 
 <p align="center">
@@ -41,6 +44,11 @@
   <img src="docs/readme/studios.zh-CN.svg" alt="三个工作室——文枢台、声创台和视界台——完全在本机运行；下载一次模型，即可在飞行模式下使用" width="900">
 </p>
 
+<p align="center">
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="录屏（飞行模式已开启，右上角飞机图标）：文枢台已加载 Llama 3.2 1B，发送问题后回复完全在本机流式生成，最后显示 19.1 tokens/秒" width="300"></a><br>
+  <em>飞行模式已开启（右上角 ✈️）——Llama 3.2 1B 实时回复，完全在本机完成。<a href="docs/assets/img/demo.mp4">MP4</a></em>
+</p>
+
 > [!IMPORTANT]
 > **今日的 v0.2.0 版本：** 文枢台聊天（包括多模态输入）、声创台语音、
 > 视界台图像生成，以及应用内语言设置。Agent 工作、音乐与视频目前仍是
@@ -51,7 +59,7 @@
 | 在你的 CPU 上运行聊天、语音与图像 | 聊天和文件不会离开手机 | 只有下载模型时需要网络 | 深色/浅色主题、动态取色 |
 
 **目录：** [工作室](#studios) · [快速上手](#get-started) · [模型](#which-model-should-i-pick) ·
-[设置](#settings) · [隐私](#privacy) · [常见问题](#faq) · [局限性](#limitations) ·
+[设置](#settings) · [隐私](#privacy) · [常见问题](#faq) · [有何不同](#comparison) · [局限性](#limitations) ·
 [开发者](#for-developers) · [许可证](#license)
 
 <a id="what-you-can-do"></a>
@@ -215,6 +223,22 @@ EdgeMind 版本、工作室/模型和设置信息。安全问题请看 [SECURITY
 不要公开提交。
 
 </details>
+
+<a id="comparison"></a>
+
+## EdgeMind 有何不同？
+
+想在 Android 上找一个私密、离线、不用云服务的 AI 聊天替代品——可以开飞行模式用的本地 LLM / 边缘 AI 应用？差别在于工作在哪里完成：
+
+| | **EdgeMind** | **典型云端 AI 服务** | **纯聊天类本地应用** |
+|---|---|---|---|
+| 可开飞行模式使用 | ✅ 下载模型后 | ❌ | 通常 ✅ |
+| 需要账号 | ❌ 不需要 | ✅ 需登录 | 视应用而定 |
+| 推理运行位置 | 你的手机 CPU | 服务商服务器 | 你的手机 |
+| 语音 + 图像生成 | ✅ 内置（语音台 / 视界台） | 视服务而定 | 通常只有聊天 |
+| 开源 | ✅ MIT | ❌ | 视应用而定 |
+
+代价也要说清楚：手机 CPU 独自干活，回复比云端慢，生成一张图要数分钟——见[局限性](#limitations)。
 
 <a id="limitations-and-roadmap"></a>
 <a id="limitations"></a>

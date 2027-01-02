@@ -14,6 +14,8 @@
   <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><img src="https://img.shields.io/github/v/release/LWWZH/EdgeMind?label=Latest%20release" alt="Latest release"></a>
   <a href="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml"><img src="https://github.com/LWWZH/EdgeMind/actions/workflows/android.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><img src="https://img.shields.io/github/downloads/LWWZH/EdgeMind/total" alt="Total downloads"></a>
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="https://img.shields.io/website?url=https%3A%2F%2Flwwzh.github.io%2FEdgeMind%2F&label=Website" alt="Website"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-brightgreen" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/Architecture-arm64--v8a-brightgreen" alt="arm64-v8a only">
 </p>
@@ -22,6 +24,7 @@
   <a href="https://github.com/LWWZH/EdgeMind/releases/latest"><strong>Download EdgeMind for Android</strong></a>
   · <a href="#which-model-should-i-pick">Pick a model</a>
   · <a href="#for-developers">Build from source</a>
+  · <a href="https://github.com/LWWZH/EdgeMind/stargazers">⭐ Star on GitHub</a>
 </p>
 
 <p align="center">
@@ -41,6 +44,11 @@ airplane mode. Your chats, attachments, and models never leave your phone.
   <img src="docs/readme/studios.svg" alt="Three studios — Text, Audio, and Visual — running entirely on-device; download a model once, then work in airplane mode" width="900">
 </p>
 
+<p align="center">
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="Screen recording with airplane mode on (airplane icon top-right): Llama 3.2 1B loaded in Text Studio, a question is sent, and the reply streams in entirely on-device, finishing at 19.1 tokens per second" width="300"></a><br>
+  <em>Airplane mode on (✈️ top-right) — Llama 3.2 1B answers live, entirely on-device. <a href="docs/assets/img/demo.mp4">MP4</a></em>
+</p>
+
 > [!IMPORTANT]
 > **v0.2.0 today:** Text Studio chat (including multimodal input), Audio
 > Studio speech, Visual Studio image generation, and the in-app language
@@ -53,7 +61,7 @@ airplane mode. Your chats, attachments, and models never leave your phone.
 
 **Contents:** [Studios](#studios) · [Get started](#get-started) ·
 [Models](#which-model-should-i-pick) · [Settings](#settings) ·
-[Privacy](#privacy) · [FAQ](#faq) · [Limitations](#limitations) ·
+[Privacy](#privacy) · [FAQ](#faq) · [Comparison](#comparison) · [Limitations](#limitations) ·
 [Developers](#for-developers) · [License](#license)
 
 <a id="what-you-can-do"></a>
@@ -203,6 +211,26 @@ with phone model, Android + EdgeMind versions, studio/model, and settings.
 Security issues: [SECURITY.md](SECURITY.md), not a public issue.
 
 </details>
+
+<a id="comparison"></a>
+
+## How is EdgeMind different?
+
+Looking for a private, offline alternative to cloud AI chatbots on Android —
+a local LLM / edge AI app you can run in airplane mode? The trade is where
+the work happens:
+
+| | **EdgeMind** | **Typical cloud AI services** | **Chat-only local apps** |
+|---|---|---|---|
+| Works in airplane mode | ✅ after model download | ❌ | Usually ✅ |
+| Account needed | ❌ none | ✅ sign-in | Varies |
+| Inference runs on | Your phone's CPU | Provider servers | Your phone |
+| Speech + image generation | ✅ built in (Audio / Visual Studios) | Varies | Usually chat only |
+| Open source | ✅ MIT | ❌ | Varies |
+
+The cost, honestly: your phone's CPU does all the work, so replies are
+slower than the cloud and image generation takes minutes — see
+[Limitations](#limitations).
 
 <a id="limitations-and-roadmap"></a>
 
