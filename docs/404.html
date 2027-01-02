@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found · EdgeMind</title>
+  <!-- Asset paths are absolute (/EdgeMind/…) because a 404 page can be served at any depth.
+       Update them together with the canonical/OG URLs in index.html if the hosting path changes. -->
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="/EdgeMind/assets/img/favicon.png">
+  <link rel="stylesheet" href="/EdgeMind/assets/css/main.css">
+  <style>
+    .not-found { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 48px 24px; background: radial-gradient(760px 420px at 50% -10%, rgba(76,216,219,.16), transparent 62%), var(--hero-bg); color: var(--hero-on); }
+    .not-found img { display: block; margin: 0 auto 26px; }
+    .not-found h1 { color: #f2f9f9; font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 14px; letter-spacing: -.02em; }
+    .not-found p { color: var(--hero-muted); max-width: 30rem; margin: 0 auto 30px; }
+    .not-found .zh { display: block; margin-top: 10px; font-size: .95rem; }
+    .not-found .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main class="not-found">
+    <div>
+      <img src="/EdgeMind/assets/img/logo-reversed.png" alt="" width="72" height="72">
+      <h1>404 — this page stayed on-device</h1>
+      <p>The page you’re looking for isn’t here. EdgeMind itself is — download it and everything runs offline.
+        <span class="zh" lang="zh-CN">你要找的页面不存在。EdgeMind 本身在 —— 下载后一切离线运行。</span>
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary btn-lg" href="/EdgeMind/">Back to homepage · 返回首页</a>
+        <a class="btn btn-ghost-light btn-lg" href="https://github.com/LWWZH/EdgeMind/releases/latest">Download · 下载</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EdgeMind — Your AI, entirely on your phone</title>
+  <meta name="description" data-i18n-content="meta.description"
+        content="EdgeMind is a fully on-device AI workstation for Android: chat, transcribe, listen, and create images — offline, no account, no cloud.">
+  <!-- Deployment assumption: GitHub Pages project site served from docs/ at /EdgeMind/.
+       If a custom domain or renamed repo is used, update the canonical/OG URLs below
+       and the absolute /EdgeMind/ asset paths in 404.html (a 404 page needs absolute paths). -->
+  <link rel="canonical" href="https://lwwzh.github.io/EdgeMind/">
+  <meta name="theme-color" content="#0e1516">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="EdgeMind">
+  <meta property="og:title" data-i18n-content="meta.socialTitle" content="EdgeMind — Your AI, entirely on your phone">
+  <meta property="og:description" data-i18n-content="meta.description"
+        content="EdgeMind is a fully on-device AI workstation for Android: chat, transcribe, listen, and create images — offline, no account, no cloud.">
+  <meta property="og:url" content="https://lwwzh.github.io/EdgeMind/">
+  <meta property="og:image" content="https://lwwzh.github.io/EdgeMind/readme/brand-dark.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" data-i18n-content="meta.socialTitle" content="EdgeMind — Your AI, entirely on your phone">
+  <meta name="twitter:description" data-i18n-content="meta.description"
+        content="EdgeMind is a fully on-device AI workstation for Android: chat, transcribe, listen, and create images — offline, no account, no cloud.">
+  <meta name="twitter:image" content="https://lwwzh.github.io/EdgeMind/readme/brand-dark.png">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preload" as="image" href="readme/app-ui.svg">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <script>document.documentElement.classList.add('js');</script>
+  <!-- If main.js fails to load, drop the js class so CSS-hidden content (reveal panels, studio tabs) stays readable. -->
+  <script src="assets/js/main.js" defer onerror="document.documentElement.classList.remove('js')"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="EdgeMind home" data-i18n-aria="brand.home">
+        <img class="brand-mark" src="assets/img/logo-reversed.png" alt="" width="36" height="36">
+        <span class="brand-name">EdgeMind</span>
+      </a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav"
+              data-i18n-aria="nav.menuLabel" aria-label="Toggle navigation menu">
+        <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary" data-i18n-aria="nav.primaryLabel">
+        <a href="#studios" data-i18n="nav.studios">Studios</a>
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#models" data-i18n="nav.models">Models</a>
+        <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <div class="lang-switch" role="group" aria-label="Language" data-i18n-aria="aria.language">
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="zh-CN" aria-pressed="false">中文</button>
+        </div>
+        <a class="btn btn-primary btn-sm header-cta" href="https://github.com/LWWZH/EdgeMind/releases/latest">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4.5 19.5h15"/></svg>
+          <span data-i18n="nav.download">Download</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ======================= HERO ======================= -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow eyebrow-light">
+            <span class="pill-dot" aria-hidden="true"></span>
+            <span data-i18n="hero.eyebrow">v0.2.0 · Text, Audio &amp; Visual Studios</span>
+          </p>
+          <h1 data-i18n-html="hero.title">Your AI, <span class="accent">entirely on your phone.</span></h1>
+          <p class="hero-sub" data-i18n="hero.sub">
+            EdgeMind is an AI workstation for Android that runs entirely on your device.
+            Download a model once, then chat, transcribe, listen, and create images —
+            in airplane mode. No account, no cloud.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="https://github.com/LWWZH/EdgeMind/releases/latest">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4.5 19.5h15"/></svg>
+              <span data-i18n="hero.download">Download for Android</span>
+            </a>
+            <a class="btn btn-ghost-light btn-lg" href="#models">
+              <span data-i18n="hero.pickModel">Pick a model</span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m0 0-5-5m5 5-5 5"/></svg>
+            </a>
+          </div>
+          <ul class="hero-proof">
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5 10 18 19.5 6.5"/></svg>
+              <span data-i18n="hero.proof1">Works in airplane mode</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5 10 18 19.5 6.5"/></svg>
+              <span data-i18n="hero.proof2">No account, nothing uploads</span>
+            </li>
+            <li>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5 10 18 19.5 6.5"/></svg>
+              <span data-i18n="hero.proof3">Android 8.0+ · arm64 · MIT</span>
+            </li>
+          </ul>
+        </div>
+        <figure class="hero-visual reveal">
+          <img id="hero-image" src="readme/app-ui.svg" width="1760" height="1250"
+               alt="EdgeMind’s three studios on a phone: Text Studio chat, Audio Studio speech, and Visual Studio image generation"
+               data-i18n-alt="hero.imgAlt">
+          <figcaption data-i18n="hero.caption">Screens recreated from real device captures — download once, then work fully offline.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ======================= PROOF STRIP ======================= -->
+    <div class="container">
+      <section class="proof-strip reveal" aria-label="Highlights" data-i18n-aria="aria.highlights">
+        <div class="proof-item">
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+          <div>
+            <h2 data-i18n="proof.1t">100% on-device</h2>
+            <p data-i18n="proof.1d">Chat, speech &amp; images run on your phone’s CPU.</p>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 5 6v5c0 4.5 3 7.8 7 9.5 4-1.7 7-5 7-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          <div>
+            <h2 data-i18n="proof.2t">No account, no server</h2>
+            <p data-i18n="proof.2d">Chats &amp; files never leave the phone.</p>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 15.5a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="18.6" r="1.3" fill="currentColor" stroke="none"/><path d="m4 4 16 16"/></svg>
+          <div>
+            <h2 data-i18n="proof.3t">Airplane-mode ready</h2>
+            <p data-i18n="proof.3d">Only model downloads need the network.</p>
+          </div>
+        </div>
+        <div class="proof-item">
+          <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5Z"/></svg>
+          <div>
+            <h2 data-i18n="proof.4t">English / 简体中文</h2>
+            <p data-i18n="proof.4d">Bilingual UI, light/dark themes, dynamic colour.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======================= STUDIOS ======================= -->
+    <section class="section" id="studios">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="studios.eyebrow">Three studios, one workstation</p>
+          <h2 data-i18n="studios.title">Write, listen, and create — without leaving the phone</h2>
+          <p class="section-sub" data-i18n="studios.sub">
+            Text, Audio, and Visual studios sit in the bottom bar and each remembers its mode.
+            Only one heavy engine stays loaded at a time, so memory stays sane on mid-range phones.
+          </p>
+        </div>
+
+        <div class="tabs reveal" role="tablist" aria-label="Studios" data-i18n-aria="nav.studios">
+          <button class="tab is-active" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
+            <span data-i18n="tab.text">Text Studio</span>
+          </button>
+          <button class="tab" role="tab" id="tab-audio" aria-controls="panel-audio" aria-selected="false" tabindex="-1" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.8" width="6" height="11.5" rx="3"/><path d="M6.3 10.8a5.7 5.7 0 0 0 11.4 0M12 16.5v4M8.8 20.5h6.4"/></svg>
+            <span data-i18n="tab.audio">Audio Studio</span>
+          </button>
+          <button class="tab" role="tab" id="tab-visual" aria-controls="panel-visual" aria-selected="false" tabindex="-1" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5.5 17.5 4.5-4.5 3 3 2.5-2.5 3 3"/></svg>
+            <span data-i18n="tab.visual">Visual Studio</span>
+          </button>
+        </div>
+
+        <article class="studio-panel reveal" role="tabpanel" id="panel-text" aria-labelledby="tab-text" tabindex="0">
+          <figure class="phone-frame">
+            <img src="assets/img/text-studio.webp" width="720" height="1506" loading="lazy"
+                 alt="Text Studio chat screen with the model picker and attachment button"
+                 data-i18n-alt="text.imgAlt">
+            <figcaption data-i18n="text.caption">Text Studio — chat, Markdown replies, attachments</figcaption>
+          </figure>
+          <div class="studio-copy">
+            <p class="studio-kicker" data-i18n="text.kicker">Text Studio · Chat &amp; ask</p>
+            <h3 data-i18n="text.title">A conversation that streams, remembers, and reads your files</h3>
+            <p data-i18n="text.body">
+              Replies stream in as GitHub-flavoured Markdown with a measured tokens-per-second readout.
+              Stop, regenerate, copy, or revisit history — every turn re-renders with the model’s own chat template.
+            </p>
+            <ul class="check-list">
+              <li><strong data-i18n="text.f1t">Attach up to 5 files (25 MB each).</strong> <span data-i18n="text.f1d">Text and code are read into the prompt; photos, sampled video frames, and audio go to multimodal models that support them.</span></li>
+              <li><strong data-i18n="text.f2t">Speaker on any reply</strong> <span data-i18n="text.f2d">reads it aloud, and Transcribe turns an audio attachment into a chat-ready transcript.</span></li>
+              <li><strong data-i18n="text.f3t">Your last model reloads automatically</strong> <span data-i18n="text.f3d">on reopen, and the model pill always shows what’s loaded.</span></li>
+            </ul>
+            <p class="soon-pill"><span data-i18n="text.soon">Agent Work is coming soon — a placeholder for now, no engine loads.</span></p>
+          </div>
+        </article>
+
+        <article class="studio-panel reveal" role="tabpanel" id="panel-audio" aria-labelledby="tab-audio" tabindex="0" hidden>
+          <figure class="phone-frame">
+            <img src="assets/img/audio-studio.webp" width="720" height="1506" loading="lazy"
+                 alt="Audio Studio speech screen with Transcribe audio and Read aloud cards"
+                 data-i18n-alt="audio.imgAlt">
+            <figcaption data-i18n="audio.caption">Audio Studio — transcribe recordings, hear text read aloud</figcaption>
+          </figure>
+          <div class="studio-copy">
+            <p class="studio-kicker" data-i18n="audio.kicker">Audio Studio · Listen &amp; be heard</p>
+            <h3 data-i18n="audio.title">Recordings become text. Text becomes speech.</h3>
+            <p data-i18n="audio.body">
+              A second native engine (audio.cpp) transcribes recordings on-device and reads text aloud —
+              standalone in Audio Studio, and through the same shortcuts inside chat.
+            </p>
+            <ul class="check-list">
+              <li><strong data-i18n="audio.f1t">Transcribe a recording,</strong> <span data-i18n="audio.f1d">then copy it or send it straight into chat — it works with text-only models too.</span></li>
+              <li><strong data-i18n="audio.f2t">Type text, tap Speak,</strong> <span data-i18n="audio.f2d">and hear it read aloud in English (“alba” voice).</span></li>
+              <li><strong data-i18n="audio.f3t">Speech models</strong> <span data-i18n="audio.f3d">include Moonshine (English ASR), Parakeet-TDT (25 EU languages), and PocketTTS.</span></li>
+            </ul>
+            <p class="soon-pill"><span data-i18n="audio.soon">Music is coming soon. Today: fixed 30-second chunks, recordings capped at 10 minutes, no mic dictation yet.</span></p>
+          </div>
+        </article>
+
+        <article class="studio-panel reveal" role="tabpanel" id="panel-visual" aria-labelledby="tab-visual" tabindex="0" hidden>
+          <figure class="phone-frame">
+            <img src="assets/img/visual-studio.webp" width="720" height="1506" loading="lazy"
+                 alt="Visual Studio image screen with prompt fields and size presets"
+                 data-i18n-alt="visual.imgAlt">
+            <figcaption data-i18n="visual.caption">Visual Studio — text-to-image with full generation controls</figcaption>
+          </figure>
+          <div class="studio-copy">
+            <p class="studio-kicker" data-i18n="visual.kicker">Visual Studio · Create pictures</p>
+            <h3 data-i18n="visual.title">Images, generated where you already chat</h3>
+            <p data-i18n="visual.body">
+              A third native engine (stable-diffusion.cpp) turns prompts into pictures on your CPU —
+              no upload, no watermark queue, no account.
+            </p>
+            <ul class="check-list">
+              <li><strong data-i18n="visual.f1t">Prompt + negative prompt,</strong> <span data-i18n="visual.f1d">size presets, and bounded steps / CFG / sampler / seed controls.</span></li>
+              <li><strong data-i18n="visual.f2t">Live progress and cancel,</strong> <span data-i18n="visual.f2d">then save the result into chat as an image or share it as a PNG.</span></li>
+              <li><strong data-i18n="visual.f3t">Stable Diffusion v1.5</strong> <span data-i18n="visual.f3d">downloads as one catalog package (~4.3 GB, 512×512 on CPU).</span></li>
+            </ul>
+            <p class="soon-pill"><span data-i18n="visual.soon">Video is coming soon. Images take minutes per picture on CPU — keep the charger handy.</span></p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ======================= FEATURES ======================= -->
+    <section class="section section-alt" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="features.eyebrow">Everything in one place</p>
+          <h2 data-i18n="features.title">A workstation, not just a chat box</h2>
+          <p class="section-sub" data-i18n="features.sub">Local models, local files, local settings — the whole loop stays on the device in your pocket.</p>
+        </div>
+        <div class="card-grid">
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M7 8l-2.5 4L7 16M17 8l2.5 4L17 16M12 8v4m0 0-2 6m2-6 2 6"/></svg>
+            <h3 data-i18n="feat.markdown.t">Streaming Markdown</h3>
+            <p data-i18n="feat.markdown.d">Replies stream token-by-token and render incrementally — the new suffix only, so long answers never stutter or duplicate.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10.5 4.5-4.5a4.2 4.2 0 0 1 6 6L13 16.5a4.2 4.2 0 0 1-6-6Z"/><path d="M10 13.5 14.5 9a2.4 2.4 0 0 1 3.4 0 2.4 2.4 0 0 1 0 3.4L13.5 16.8"/></svg>
+            <h3 data-i18n="feat.attach.t">Attachments that actually help</h3>
+            <p data-i18n="feat.attach.d">Up to 5 files per message (25 MB each). Text/code is extracted into the prompt; supported media reaches multimodal models directly.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.6" y="3" width="3.2" height="3.2" rx="0.6"/><rect x="11" y="3" width="3.2" height="3.2" rx="0.6"/><rect x="14.4" y="3" width="3.2" height="3.2" rx="0.6"/><rect x="7.6" y="17.8" width="3.2" height="3.2" rx="0.6"/><rect x="11" y="17.8" width="3.2" height="3.2" rx="0.6"/><rect x="14.4" y="17.8" width="3.2" height="3.2" rx="0.6"/><rect x="3" y="7.6" width="3.2" height="2" rx="0.6"/><rect x="3" y="11" width="3.2" height="2" rx="0.6"/><rect x="3" y="14.4" width="3.2" height="2" rx="0.6"/><rect x="17.8" y="7.6" width="3.2" height="2" rx="0.6"/><rect x="17.8" y="11" width="3.2" height="2" rx="0.6"/><rect x="17.8" y="14.4" width="3.2" height="2" rx="0.6"/><path fill="currentColor" fill-rule="evenodd" d="M7.5 5.5h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zm1.8 3.3v6.4H15.7V8.8Z"/></svg>
+            <h3 data-i18n="feat.catalog.t">A catalog you can compare</h3>
+            <p data-i18n="feat.catalog.d">Searchable, filterable model cards with size, quant, capability, and licence at a glance. Downloads resume; you can also import any `.gguf` you already have.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/></svg>
+            <h3 data-i18n="feat.settings.t">Settings that matter</h3>
+            <p data-i18n="feat.settings.d">System prompt, temperature/top-P/top-K, reply length, context size, and CPU threads — sensible defaults, tuned only when you want more.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7"/></svg>
+            <h3 data-i18n="feat.theme.t">Light, dark &amp; bilingual</h3>
+            <p data-i18n="feat.theme.d">System, light, or dark theme with dynamic colour, plus an in-app language override — System, English, or 简体中文.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 5 6v5c0 4.5 3 7.8 7 9.5 4-1.7 7-5 7-9.5V6Z"/><path d="M12 8.5v4l2.5 1.7"/></svg>
+            <h3 data-i18n="feat.memory.t">One engine at a time</h3>
+            <p data-i18n="feat.memory.d">Chat, speech, and image engines never all sit in memory together. Selections are remembered and reload on demand, so mid-range phones stay comfortable.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= GET STARTED ======================= -->
+    <section class="section" id="get-started">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="gs.eyebrow">Get started</p>
+          <h2 data-i18n="gs.title">Offline in about five minutes</h2>
+          <p class="section-sub" data-i18n="gs.sub">Most of it is downloading. After that, the network slot stays empty.</p>
+        </div>
+        <ol class="steps reveal">
+          <li class="step">
+            <span class="step-num" aria-hidden="true">1</span>
+            <h3 data-i18n="gs.s1t">Check your phone</h3>
+            <p data-i18n="gs.s1d">Android 8.0+ (API 26) on a 64-bit ARM (`arm64-v8a`) device. No emulator or x86_64 build. Budget ~0.5 GB for a first model.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">2</span>
+            <h3 data-i18n="gs.s2t">Download &amp; install</h3>
+            <p data-i18n-html="gs.s2d">Get the APK from the <a href="https://github.com/LWWZH/EdgeMind/releases/latest">latest release</a> — optionally verify it against `SHA256SUMS.txt` — and sideload it.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">3</span>
+            <h3 data-i18n="gs.s3t">Download a starter model</h3>
+            <p data-i18n="gs.s3d">Open Models over Wi-Fi. Unsure? Qwen3.5 0.8B (~0.5 GB) is the fastest try; Qwen3.5 2B (~1.3 GB) suits everyday chat. Interrupted downloads resume.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">4</span>
+            <h3 data-i18n="gs.s4t">Load it</h3>
+            <p data-i18n="gs.s4d">Tap Load on its card. The model pill always shows what’s loaded, and your last model reloads automatically on reopen.</p>
+          </li>
+          <li class="step">
+            <span class="step-num" aria-hidden="true">5</span>
+            <h3 data-i18n="gs.s5t">Chat — fully offline</h3>
+            <p data-i18n="gs.s5d">Send, stop, regenerate, copy. The paperclip attaches files to your next message; history lives behind the clock icon.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ======================= MODELS ======================= -->
+    <section class="section section-alt" id="models">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="models.eyebrow">Models</p>
+          <h2 data-i18n="models.title">Pick by the RAM you actually have free</h2>
+          <p class="section-sub" data-i18n="models.sub">
+            Open-weight models compressed to about a quarter of their size (Q4_K_M, ~4-bit).
+            Download size is disk; loading also needs RAM for weights plus the conversation cache.
+          </p>
+        </div>
+
+        <div class="picker reveal">
+          <p class="picker-label" id="picker-label" data-i18n="models.pickLabel">How much RAM can you spare?</p>
+          <div class="picker-options" role="group" aria-labelledby="picker-label">
+            <button type="button" class="picker-btn is-active" data-tier="0" aria-pressed="true" data-i18n="models.tier0">Any modern phone</button>
+            <button type="button" class="picker-btn" data-tier="1" aria-pressed="false" data-i18n="models.tier1">A few GB free</button>
+            <button type="button" class="picker-btn" data-tier="2" aria-pressed="false" data-i18n="models.tier2">~6 GB free</button>
+            <button type="button" class="picker-btn" data-tier="3" aria-pressed="false" data-i18n="models.tier3">12 GB+ flagship</button>
+          </div>
+          <div class="rec-card" aria-live="polite">
+            <div class="rec-main">
+              <p class="rec-for" id="rec-for" data-i18n="models.recFor0">Start here</p>
+              <h3 id="rec-name">Qwen3.5 0.8B · MiniCPM5 1B</h3>
+              <p id="rec-desc" data-i18n="models.recDesc0">The fastest first download (~0.5–0.7 GB) — ideal on an older phone or your very first run.</p>
+            </div>
+            <dl class="rec-stats">
+              <div><dt data-i18n="models.statDownload">Download</dt><dd id="rec-size">~0.5–0.7 GB</dd></div>
+              <div><dt data-i18n="models.statRam">Needs roughly</dt><dd id="rec-ram" data-i18n="models.recRam0">Any modern phone</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="table-wrap reveal">
+          <table class="model-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="models.thGoal">Your goal</th>
+                <th scope="col" data-i18n="models.thStart">Good starting point</th>
+                <th scope="col" data-i18n="models.thDownload">Download</th>
+                <th scope="col" data-i18n="models.thRam">Needs roughly</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="models.row1g">Just try it / older phone</td>
+                <td>Qwen3.5 0.8B, MiniCPM5 1B</td>
+                <td>~0.5–0.7 GB</td>
+                <td data-i18n="models.row1r">Any modern phone</td>
+              </tr>
+              <tr>
+                <td data-i18n="models.row2g">Everyday chat</td>
+                <td>Qwen3.5 2B, MiniCPM5 2B</td>
+                <td>~1.3–1.6 GB</td>
+                <td data-i18n="models.row2r">A few GB free RAM</td>
+              </tr>
+              <tr>
+                <td data-i18n="models.row3g">Smarter replies</td>
+                <td>Qwen3.5 4B, SmolLM3 3B, Llama 3.2 3B</td>
+                <td>~1.9–2.7 GB</td>
+                <td data-i18n="models.row3r">~6 GB free RAM</td>
+              </tr>
+              <tr>
+                <td data-i18n="models.row4g">Best effort</td>
+                <td>Qwen3.5 9B, Gemma 4 12B, Llama 3.2 11B Vision</td>
+                <td>~5.7–7.1 GB</td>
+                <td data-i18n="models.row4r">12 GB+ RAM flagships</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note reveal" data-i18n="models.note">
+          Multimodal models (Qwen3.5, Gemma 4, Llama 3.2 11B Vision) can add a vision projector
+          (~0.2–1.9 GB) to see photos and video frames — and hear audio where supported.
+          Without one they run text-only. Bring your own: import any `.gguf` from storage.
+          Speech and image models (~0.1–4.3 GB) sit alongside chat in the same catalog.
+        </p>
+      </div>
+    </section>
+
+    <!-- ======================= PRIVACY ======================= -->
+    <section class="section" id="privacy">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="privacy.eyebrow">Privacy</p>
+          <h2 data-i18n="privacy.title">Private by construction, not just by policy</h2>
+          <p class="section-sub" data-i18n="privacy.sub">
+            There is no companion server to trust and no account to lose. Once a model is downloaded,
+            inference happens on your phone’s CPU — full stop.
+          </p>
+        </div>
+        <div class="card-grid card-grid-3">
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M10.5 18.5h3M10 8h4M10 11h4"/></svg>
+            <h3 data-i18n="privacy.c1t">On-device inference</h3>
+            <p data-i18n="privacy.c1d">Chat, transcription, read-aloud, and image generation run locally. Nothing to sign in to, nothing phoning home while you work.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10.5a2 2 0 0 1-2 2Z"/></svg>
+            <h3 data-i18n="privacy.c2t">Data stays put</h3>
+            <p data-i18n="privacy.c2d">Chats, attachments, settings, and models live in app storage on this device. Deleting a model from its card frees its space.</p>
+          </article>
+          <article class="feature-card reveal">
+            <svg class="icon icon-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4-4m4 4 4-4"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/></svg>
+            <h3 data-i18n="privacy.c3t">Network is for downloads only</h3>
+            <p data-i18n="privacy.c3d">Model files come from their publishers (the catalog points at Hugging Face). After that: fully offline, airplane mode included.</p>
+          </article>
+        </div>
+        <p class="section-note reveal">
+          <span data-i18n="privacy.note">Only load model files from sources you trust — each model card states its licence and source. See</span>
+          <a href="https://github.com/LWWZH/EdgeMind/blob/main/SECURITY.md" data-i18n="privacy.security">SECURITY.md</a>.
+        </p>
+      </div>
+    </section>
+
+    <!-- ======================= LIMITATIONS ======================= -->
+    <section class="section section-alt" id="limitations">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="limits.eyebrow">Good to know</p>
+          <h2 data-i18n="limits.title">Honest edges of the current version</h2>
+        </div>
+        <ul class="limits-grid reveal">
+          <li>
+            <strong data-i18n="limits.l1t">arm64 Android only.</strong>
+            <span data-i18n="limits.l1d">Android 8.0+ on a physical 64-bit ARM phone or tablet — no x86_64 build, no emulator.</span>
+          </li>
+          <li>
+            <strong data-i18n="limits.l2t">CPU only, so speed varies.</strong>
+            <span data-i18n="limits.l2d">Your processor does all the work; images take minutes. A smaller model is dramatically faster.</span>
+          </li>
+          <li>
+            <strong data-i18n="limits.l3t">Multimodal needs model + projector.</strong>
+            <span data-i18n="limits.l3d">Otherwise media arrives as a short text note. PDFs are stored and opened externally, never silently embedded.</span>
+          </li>
+          <li>
+            <strong data-i18n="limits.l4t">Some studios are placeholders.</strong>
+            <span data-i18n="limits.l4d">Agent Work, Music, and Video are “coming soon” today — Chat, Speech, and Image are the shipped modes in v0.2.0.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ======================= FAQ ======================= -->
+    <section class="section" id="faq">
+      <div class="container container-narrow">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="faq.eyebrow">FAQ</p>
+          <h2 data-i18n="faq.title">Questions, answered plainly</h2>
+        </div>
+        <div class="faq-list reveal">
+          <details open>
+            <summary data-i18n="faq.q1">Does it need the internet?</summary>
+            <p data-i18n="faq.a1">Only to download the app and the models. Everything after that runs offline — airplane mode included. Downloads resume if interrupted; use Wi-Fi for multi-GB models.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q2">Replies are slow and my phone gets hot — is that normal?</summary>
+            <p data-i18n="faq.a2">Yes. On-device AI uses your CPU, so heat and battery drain are the trade-off. A 0.8B–2B model is far faster than a 9B–12B one; shorten long threads and tune threads in Settings. Image generation takes minutes per picture — keep the charger handy.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q3">A model won’t load, or the app closes. What now?</summary>
+            <p data-i18n="faq.a3">Loading reserves weights plus the conversation cache, so large models can fail with little free RAM. Close other apps, unload other studios’ engines (only one heavy engine stays resident), reduce the context size, or pick a smaller model.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q4">Can it read PDFs, photos, or recordings?</summary>
+            <p data-i18n="faq.a4">Text/code files are extracted into the prompt. Photos and sampled video frames work with a multimodal model and its projector; audio may be heard directly, or transcribed for any model. PDFs are stored and opened in external apps — the chat says so rather than guessing.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q5">Emulator or Intel/AMD phone?</summary>
+            <p data-i18n="faq.a5">Not supported. EdgeMind targets `arm64-v8a` Android 8.0+ only, on a physical 64-bit ARM phone or tablet.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q6">Where do files live, and how much space do they take?</summary>
+            <p data-i18n="faq.a6">In app storage on your device. Every model card shows its size first: speech models are ~0.1–0.9 GB and the image model ~4.3 GB, on top of chat. Deleting a model from its card frees it immediately.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q7">How do I report a bug or a security issue?</summary>
+            <p data-i18n="faq.a7">Open a bug report with your phone model, Android and EdgeMind versions, and the studio/model/settings involved. For security issues, follow SECURITY.md instead of filing a public issue.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= DEVELOPERS ======================= -->
+    <section class="section section-alt" id="developers">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="dev.eyebrow">For developers</p>
+          <h2 data-i18n="dev.title">Open source, built on pinned engines</h2>
+          <p class="section-sub" data-i18n="dev.sub">
+            EdgeMind’s code is MIT-licensed. Native engines build from pinned submodules —
+            llama.cpp, audio.cpp, and stable-diffusion.cpp keep their own licences — and each ships as its own library.
+          </p>
+        </div>
+        <div class="code-block reveal">
+          <div class="code-head">
+            <span class="code-title" aria-hidden="true"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span></span>
+            <button type="button" class="copy-btn" id="copy-btn">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="copy-label" data-i18n="dev.copy">Copy</span>
+            </button>
+          </div>
+          <pre><code id="build-code">git clone --recurse-submodules https://github.com/LWWZH/EdgeMind.git
+cd EdgeMind
+.\gradlew.bat assembleDebug   # Windows PowerShell; ./gradlew elsewhere</code></pre>
+        </div>
+        <p class="section-note reveal">
+          <span data-i18n="dev.note">Requirements: JDK 25 with the Gradle wrapper, Android Studio (NDK/CMake), and the pinned SDK components. Full instructions, signing, and release process live in the repository.</span>
+          <a href="https://github.com/LWWZH/EdgeMind/blob/main/CONTRIBUTING.md" data-i18n="dev.contributing">Contributing guide</a> ·
+          <a href="https://github.com/LWWZH/EdgeMind/blob/main/AGENTS.md" data-i18n="dev.agents">AGENTS.md</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ======================= FINAL CTA ======================= -->
+    <section class="cta-section" id="download">
+      <div class="container cta-inner reveal">
+        <img class="cta-logo" src="assets/img/logo-reversed.png" alt="" width="88" height="88">
+        <h2 data-i18n-html="cta.title">Your AI, <span class="accent">entirely on your phone.</span></h2>
+        <p data-i18n="cta.sub">Download EdgeMind, pick a starter model, and put the network away. Chat, speech, and images — all local.</p>
+        <div class="hero-actions cta-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/LWWZH/EdgeMind/releases/latest">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4.5 19.5h15"/></svg>
+            <span data-i18n="cta.download">Download EdgeMind for Android</span>
+          </a>
+          <a class="btn btn-ghost-light btn-lg" href="https://github.com/LWWZH/EdgeMind">
+            <span data-i18n="cta.github">View on GitHub</span>
+          </a>
+        </div>
+        <p class="cta-meta" data-i18n="cta.meta">Free &amp; open source (MIT) · Android 8.0+ · arm64-v8a · Every release ships SHA256SUMS.txt for verification</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="EdgeMind home" data-i18n-aria="brand.home">
+          <img class="brand-mark" src="assets/img/logo-reversed.png" alt="" width="36" height="36">
+          <span class="brand-name">EdgeMind</span>
+        </a>
+        <p data-i18n="footer.tagline">An on-device AI workstation for Android. Chat, transcribe, listen, and create images — offline, no account, no cloud.</p>
+      </div>
+      <nav class="footer-col" aria-label="Product" data-i18n-aria="footer.product">
+        <h3 data-i18n="footer.product">Product</h3>
+        <a href="#studios" data-i18n="nav.studios">Studios</a>
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#models" data-i18n="nav.models">Models</a>
+        <a href="#get-started" data-i18n="footer.getStarted">Get started</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+      </nav>
+      <nav class="footer-col" aria-label="Project" data-i18n-aria="footer.project">
+        <h3 data-i18n="footer.project">Project</h3>
+        <a href="https://github.com/LWWZH/EdgeMind" data-i18n="footer.github">GitHub repository</a>
+        <a href="https://github.com/LWWZH/EdgeMind/releases/latest" data-i18n="footer.releases">Latest release</a>
+        <a href="https://github.com/LWWZH/EdgeMind/issues/new?template=bug_report.md" data-i18n="footer.bug">Report a bug</a>
+        <a href="https://github.com/LWWZH/EdgeMind/blob/main/CONTRIBUTING.md" data-i18n="footer.contributing">Contributing</a>
+      </nav>
+      <nav class="footer-col" aria-label="Legal" data-i18n-aria="footer.legal">
+        <h3 data-i18n="footer.legal">Legal</h3>
+        <a href="https://github.com/LWWZH/EdgeMind/blob/main/LICENSE" data-i18n="footer.license">MIT License (code)</a>
+        <a href="https://github.com/LWWZH/EdgeMind/blob/main/SECURITY.md" data-i18n="footer.security">Security policy</a>
+        <a href="https://github.com/LWWZH/EdgeMind/blob/main/CHANGELOG.md" data-i18n="footer.changelog">Changelog</a>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <p>© <span id="year">2027</span> EdgeMind contributors · <span data-i18n="footer.v020">v0.2.0</span></p>
+      <p data-i18n="footer.credits">Code MIT. llama.cpp (MIT), audio.cpp (Apache-2.0), stable-diffusion.cpp (MIT). Downloaded models keep their publishers’ licences — check each model card.</p>
+    </div>
+  </footer>
+</body>
+</html>
