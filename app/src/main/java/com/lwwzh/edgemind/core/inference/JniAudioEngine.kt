@@ -3,6 +3,7 @@ package com.lwwzh.edgemind.core.inference
 import android.content.Context
 import android.util.Log
 import com.lwwzh.edgemind.R
+import com.lwwzh.edgemind.core.localizedString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,14 +52,14 @@ class JniAudioEngine(context: Context) : AudioEngine {
             try {
                 System.loadLibrary(LIB_NAME)
                 val rc = nativeInit()
-                check(rc == 0) { appContext.getString(R.string.error_audio_abi_check_failed, rc) }
+                check(rc == 0) { appContext.localizedString(R.string.error_audio_abi_check_failed, rc) }
                 nativeReady = true
                 _state.value = AudioEngineState.Ready
                 Log.i(TAG, "audio.cpp backend initialised")
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to initialise audio.cpp backend", t)
                 _state.value = AudioEngineState.Error(
-                    appContext.getString(R.string.error_speech_engine_failed_to_load, t.message)
+                    appContext.localizedString(R.string.error_speech_engine_failed_to_load, t.message)
                 )
             }
         }
@@ -66,9 +67,9 @@ class JniAudioEngine(context: Context) : AudioEngine {
 
     override suspend fun loadModel(modelPath: String, familyHint: String?, threadCount: Int) {
         withContext(nativeDispatcher) {
-            check(nativeReady) { appContext.getString(R.string.error_audio_backend_not_initialised) }
+            check(nativeReady) { appContext.localizedString(R.string.error_audio_backend_not_initialised) }
             val file = File(modelPath)
-            require(file.isFile && file.canRead()) { appContext.getString(R.string.error_audio_model_file_not_readable, modelPath) }
+            require(file.isFile && file.canRead()) { appContext.localizedString(R.string.error_audio_model_file_not_readable, modelPath) }
 
             _state.value = AudioEngineState.Loading(modelPath)
             this@JniAudioEngine.threadCount =
@@ -76,7 +77,7 @@ class JniAudioEngine(context: Context) : AudioEngine {
             val rc = nativeLoad(modelPath, this@JniAudioEngine.threadCount, familyHint)
             if (rc != 0) {
                 val detail = nativeLastError().orEmpty()
-                val base = appContext.getString(R.string.error_speech_model_load_failed, rc)
+                val base = appContext.localizedString(R.string.error_speech_model_load_failed, rc)
                 val message = if (detail.isBlank()) base else "$base $detail"
                 _state.value = AudioEngineState.Error(message)
                 throw IllegalStateException(message)
@@ -105,15 +106,15 @@ class JniAudioEngine(context: Context) : AudioEngine {
         sampleRate: Int,
         params: TranscriptionParams,
     ): TranscriptionResult {
-        require(samples.isNotEmpty()) { appContext.getString(R.string.error_no_audio_samples) }
-        require(sampleRate > 0) { appContext.getString(R.string.error_invalid_sample_rate, sampleRate) }
+        require(samples.isNotEmpty()) { appContext.localizedString(R.string.error_no_audio_samples) }
+        require(sampleRate > 0) { appContext.localizedString(R.string.error_invalid_sample_rate, sampleRate) }
         return withContext(nativeDispatcher) {
             val info = (_state.value as? AudioEngineState.Loaded)?.info
-                ?: throw IllegalStateException(appContext.getString(R.string.error_no_speech_model_loaded))
-            check(info.supportsAsr) { appContext.getString(R.string.error_speech_model_cannot_transcribe) }
+                ?: throw IllegalStateException(appContext.localizedString(R.string.error_no_speech_model_loaded))
+            check(info.supportsAsr) { appContext.localizedString(R.string.error_speech_model_cannot_transcribe) }
             val language = params.normalized().language
             val raw = nativeTranscribe(samples, sampleRate, language)
-                ?: throw IllegalStateException(nativeError(appContext.getString(R.string.error_transcription_failed)))
+                ?: throw IllegalStateException(nativeError(appContext.localizedString(R.string.error_transcription_failed)))
             val parts = raw.split('\u001F')
             TranscriptionResult(
                 text = parts.getOrElse(0) { "" },
@@ -123,22 +124,22 @@ class JniAudioEngine(context: Context) : AudioEngine {
     }
 
     override fun synthesize(text: String, params: SynthesisParams): Flow<AudioChunk> = flow {
-        require(text.isNotBlank()) { appContext.getString(R.string.error_no_text_to_speak) }
+        require(text.isNotBlank()) { appContext.localizedString(R.string.error_no_text_to_speak) }
         val normalized = params.normalized()
         val info = (_state.value as? AudioEngineState.Loaded)?.info
-            ?: throw IllegalStateException(appContext.getString(R.string.error_no_speech_model_loaded))
-        check(info.supportsTts) { appContext.getString(R.string.error_speech_model_cannot_speak) }
+            ?: throw IllegalStateException(appContext.localizedString(R.string.error_no_speech_model_loaded))
+        check(info.supportsTts) { appContext.localizedString(R.string.error_speech_model_cannot_speak) }
         // Materialise the whole utterance natively first, then stream it to the
         // caller in bounded chunks so playback can start while we hand PCM over.
         val samples = try {
             nativeSynthesize(text, normalized.voiceId, normalized.speed)
-                ?: throw IllegalStateException(nativeError(appContext.getString(R.string.error_speech_synthesis_failed)))
+                ?: throw IllegalStateException(nativeError(appContext.localizedString(R.string.error_speech_synthesis_failed)))
         } catch (e: CancellationException) {
             requestStop()
             throw e
         }
         val rate = nativeSynthesizeRate()
-        check(rate > 0) { nativeError(appContext.getString(R.string.error_synthesis_no_sample_rate)) }
+        check(rate > 0) { nativeError(appContext.localizedString(R.string.error_synthesis_no_sample_rate)) }
         currentCoroutineContext().ensureActive()
         var offset = 0
         while (offset < samples.size) {
@@ -170,7 +171,7 @@ class JniAudioEngine(context: Context) : AudioEngine {
         val parts = raw?.split('\u001F') ?: emptyList()
         fun part(index: Int) = parts.getOrElse(index) { "" }
         return AudioModelInfo(
-            description = part(0).ifBlank { appContext.getString(R.string.model_info_audio_fallback) },
+            description = part(0).ifBlank { appContext.localizedString(R.string.model_info_audio_fallback) },
             family = part(1).ifBlank { "unknown" },
             supportsAsr = part(2) == "1",
             supportsTts = part(3) == "1",

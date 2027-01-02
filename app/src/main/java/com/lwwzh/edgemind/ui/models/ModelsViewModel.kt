@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun str(@StringRes id: Int, vararg args: Any): String =
-        container.appContext.getString(id, *args)
+        container.localizedString(id, *args)
 
     val localModels: StateFlow<List<LocalModel>> = container.modelRepository.localModels
     val localAudioModels: StateFlow<List<LocalAudioModel>> = container.modelRepository.localAudioModels

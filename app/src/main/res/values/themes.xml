@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Window/splash theme only; all UI theming is done in Jetpack Compose (Material 3). -->
-    <style name="Theme.EdgeMind" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.EdgeMind" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@android:color/background_dark</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

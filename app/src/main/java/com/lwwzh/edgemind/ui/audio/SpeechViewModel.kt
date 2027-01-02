@@ -52,7 +52,7 @@ import java.io.File
 class SpeechViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun str(@StringRes id: Int, vararg args: Any): String =
-        container.appContext.getString(id, *args)
+        container.localizedString(id, *args)
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())

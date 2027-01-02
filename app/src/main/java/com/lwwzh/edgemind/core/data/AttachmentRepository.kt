@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import com.lwwzh.edgemind.R
+import com.lwwzh.edgemind.core.localizedForAppLocales
+import com.lwwzh.edgemind.core.localizedString
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import kotlinx.coroutines.Dispatchers
@@ -38,13 +40,13 @@ class AttachmentRepository(context: Context) {
             val errors = mutableListOf<String>()
             for (uri in uris) {
                 if (imported.size >= maxTotal) {
-                    errors += appContext.resources.getQuantityString(R.plurals.error_attachment_limit, maxTotal, maxTotal)
+                    errors += appContext.localizedForAppLocales.resources.getQuantityString(R.plurals.error_attachment_limit, maxTotal, maxTotal)
                     break
                 }
                 try {
                     imported += importOne(uri)
                 } catch (e: Exception) {
-                    errors += (e.message ?: appContext.getString(R.string.error_could_not_import_a_file))
+                    errors += (e.message ?: appContext.localizedString(R.string.error_could_not_import_a_file))
                 }
             }
             AttachmentImportResult(imported, errors)
@@ -76,7 +78,7 @@ class AttachmentRepository(context: Context) {
                         output.flush()
                         target.delete()
                         throw IOException(
-                            appContext.getString(
+                            appContext.localizedString(
                                 R.string.error_file_too_large,
                                 displayName,
                                 MAX_FILE_BYTES / (1024 * 1024),
@@ -86,7 +88,7 @@ class AttachmentRepository(context: Context) {
                     output.write(buffer, 0, read)
                 }
             }
-        } ?: throw IOException(appContext.getString(R.string.error_could_not_open_file, displayName))
+        } ?: throw IOException(appContext.localizedString(R.string.error_could_not_open_file, displayName))
 
         val extractedText = if (kind == AttachmentKind.TEXT) {
             extractText(target)
@@ -137,7 +139,7 @@ class AttachmentRepository(context: Context) {
         displayName: String,
     ): AttachmentRef = withContext(Dispatchers.IO) {
         require(width > 0 && height > 0 && rgb.size == width * height * 3) {
-            appContext.getString(R.string.error_generated_image_dimensions)
+            appContext.localizedString(R.string.error_generated_image_dimensions)
         }
         val bitmap = rgbToBitmap(rgb, width, height)
         try {
@@ -146,7 +148,7 @@ class AttachmentRepository(context: Context) {
             val target = File(attachmentsDir, "$id-$safeName")
             target.outputStream().use { output ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                    appContext.getString(R.string.error_could_not_encode_png)
+                    appContext.localizedString(R.string.error_could_not_encode_png)
                 }
             }
             AttachmentRef(

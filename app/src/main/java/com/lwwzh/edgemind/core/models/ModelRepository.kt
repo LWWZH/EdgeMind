@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.StringRes
 import com.lwwzh.edgemind.R
+import com.lwwzh.edgemind.core.localizedString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -252,7 +253,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.localizedString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }
@@ -294,11 +295,11 @@ class ModelRepository(context: Context) {
                 downloadFileTo(target, url, report)
                 return
             }
-            throw IOException(appContext.getString(R.string.error_http_downloading, response.code, target.name))
+            throw IOException(appContext.localizedString(R.string.error_http_downloading, response.code, target.name))
         }
         val body = response.body ?: run {
             response.close()
-            throw IOException(appContext.getString(R.string.error_empty_response_downloading, target.name))
+            throw IOException(appContext.localizedString(R.string.error_empty_response_downloading, target.name))
         }
         val append = response.code == 206 && resumeFrom > 0
         val total = resumeFrom + body.contentLength().coerceAtLeast(0L)
@@ -339,7 +340,7 @@ class ModelRepository(context: Context) {
         val temp = File(modelsDir, "$safeName.importing")
         appContext.contentResolver.openInputStream(uri)?.use { input ->
             temp.outputStream().use { output -> input.copyTo(output) }
-        } ?: throw IOException(appContext.getString(R.string.error_could_not_open_selected_file))
+        } ?: throw IOException(appContext.localizedString(R.string.error_could_not_open_selected_file))
         if (target.exists()) target.delete()
         temp.renameTo(target)
         refreshLocalModels()
@@ -432,7 +433,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.localizedString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }
@@ -549,7 +550,7 @@ class ModelRepository(context: Context) {
                     // never look complete: verify the exact catalogued size.
                     if (entry.sizeBytes > 0 && target.length() != entry.sizeBytes) {
                         throw IOException(
-                            appContext.getString(
+                            appContext.localizedString(
                                 R.string.error_incomplete_download,
                                 target.name,
                                 target.length(),
@@ -565,7 +566,7 @@ class ModelRepository(context: Context) {
                 _downloads.update { it + (key to DownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
-                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.getString(R.string.error_download_failed))) }
+                _downloads.update { it + (key to DownloadState.Failed(e.message ?: appContext.localizedString(R.string.error_download_failed))) }
             } finally {
                 jobs.remove(key)
             }

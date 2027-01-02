@@ -2,6 +2,7 @@ package com.lwwzh.edgemind.core.data
 
 import android.content.Context
 import com.lwwzh.edgemind.R
+import com.lwwzh.edgemind.core.localizedString
 import com.lwwzh.edgemind.core.model.AttachmentKind
 import com.lwwzh.edgemind.core.model.AttachmentRef
 import com.lwwzh.edgemind.core.model.ChatMessage
@@ -54,7 +55,7 @@ class ChatRepository(context: Context) {
                     val msgs = obj.optJSONArray("messages") ?: JSONArray()
                     ChatSession(
                         id = obj.getString("id"),
-                        title = obj.optString("title", appContext.getString(R.string.chat_new_chat)),
+                        title = obj.optString("title", appContext.localizedString(R.string.chat_new_chat)),
                         modelPath = obj.optString("modelPath").ifBlank { null },
                         createdAtMillis = obj.optLong("createdAt", 0L),
                         updatedAtMillis = obj.optLong("updatedAt", 0L),
@@ -95,7 +96,7 @@ class ChatRepository(context: Context) {
     }
 
     suspend fun createSession(modelPath: String?): ChatSession {
-        val session = ChatSession(title = appContext.getString(R.string.chat_new_chat), modelPath = modelPath)
+        val session = ChatSession(title = appContext.localizedString(R.string.chat_new_chat), modelPath = modelPath)
         updateSessions { listOf(session) + it }
         return session
     }
@@ -114,7 +115,7 @@ class ChatRepository(context: Context) {
 
     suspend fun clearMessages(id: String) {
         val target = _sessions.value.firstOrNull { it.id == id } ?: return
-        saveSession(target.copy(messages = emptyList(), title = appContext.getString(R.string.chat_new_chat)))
+        saveSession(target.copy(messages = emptyList(), title = appContext.localizedString(R.string.chat_new_chat)))
     }
 
     private suspend fun updateSessions(transform: (List<ChatSession>) -> List<ChatSession>) {

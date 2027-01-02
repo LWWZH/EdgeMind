@@ -36,7 +36,7 @@ class ChatViewModel(
 ) : ViewModel() {
 
     private fun str(@StringRes id: Int, vararg args: Any): String =
-        container.appContext.getString(id, *args)
+        container.localizedString(id, *args)
 
     val sessions: StateFlow<List<ChatSession>> = container.chatRepository.sessions
 
@@ -298,7 +298,7 @@ class ChatViewModel(
                 val transcript = ChatMessage(
                     role = Role.USER,
                     content = SpeechText.transcriptMessageContent(
-                        container.appContext.getString(R.string.chat_transcript_heading),
+                        container.localizedString(R.string.chat_transcript_heading),
                         attachment.fileName,
                         text,
                     ),

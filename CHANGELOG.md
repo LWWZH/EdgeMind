@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **In-app language override** — Settings gains a Language section
+  (System / English / 简体中文） on top of #3's system-locale bilingual UI.
+  The choice uses AndroidX per-app locales (API 26+, persisted by the
+  platform and synced with Android Settings on API 33+) and applies
+  immediately; System follows the device language.
 - **Three-studio navigation** — the four flat tabs become Text Studio
   (文枢台), Audio Studio (声创台) and Visual Studio (视界台), each with a
   mode dropdown at the top (Chat/Agent Work, Speech/Music, Image/Video;

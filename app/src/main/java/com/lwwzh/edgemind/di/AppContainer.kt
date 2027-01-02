@@ -1,7 +1,9 @@
 package com.lwwzh.edgemind.di
 
 import android.content.Context
+import androidx.annotation.StringRes
 import com.lwwzh.edgemind.R
+import com.lwwzh.edgemind.core.localizedForAppLocales
 import com.lwwzh.edgemind.core.data.AttachmentRepository
 import com.lwwzh.edgemind.core.data.ChatRepository
 import com.lwwzh.edgemind.core.data.SettingsRepository
@@ -35,6 +37,18 @@ import java.io.File
 class AppContainer(context: Context) {
 
     val appContext: Context = context.applicationContext
+
+    /**
+     * [appContext] wrapped with the platform per-app locales (issue #7): the
+     * main-thread-refreshed snapshot from core/LocalizedContext. ViewModel /
+     * container string lookups must go through here so background threads
+     * never read the AppCompat delegate directly.
+     */
+    val localizedContext: Context
+        get() = appContext.localizedForAppLocales
+
+    fun localizedString(@StringRes id: Int, vararg args: Any?): String =
+        localizedContext.getString(id, *args)
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -105,7 +119,7 @@ class AppContainer(context: Context) {
         val loaded = sdEngine.state.value as? SdEngineState.Loaded
         if (loaded != null && loaded.modelPath == spec.primaryPath) return
         val primary = spec.primaryPath
-        require(primary != null && File(primary).isFile) { appContext.getString(R.string.error_image_model_file_missing) }
+        require(primary != null && File(primary).isFile) { localizedString(R.string.error_image_model_file_missing) }
         loadSdModel(spec, threadCount)
     }
 
@@ -123,7 +137,7 @@ class AppContainer(context: Context) {
     suspend fun ensureAudioModelLoaded(modelPath: String, familyHint: String?, threadCount: Int) {
         val loaded = audioEngine.state.value as? AudioEngineState.Loaded
         if (loaded != null && loaded.modelPath == modelPath) return
-        require(File(modelPath).isFile) { appContext.getString(R.string.error_speech_model_file_missing, modelPath) }
+        require(File(modelPath).isFile) { localizedString(R.string.error_speech_model_file_missing, modelPath) }
         loadAudioModel(modelPath, familyHint, threadCount)
     }
 }

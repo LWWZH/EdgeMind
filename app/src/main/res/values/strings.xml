@@ -193,6 +193,9 @@
     <string name="settings_dynamic_color">Dynamic color</string>
     <string name="settings_dynamic_color_wallpaper">Use colors from your wallpaper</string>
     <string name="settings_requires_android_12">Requires Android 12 or newer</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_chinese" translatable="false">简体中文</string>
     <string name="settings_system_prompt">System prompt</string>
     <string name="settings_system_prompt_help">Sent at the start of every conversation when it is not empty.</string>
     <string name="settings_sampling">Sampling</string>

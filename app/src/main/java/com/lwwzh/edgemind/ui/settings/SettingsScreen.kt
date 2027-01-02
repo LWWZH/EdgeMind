@@ -130,6 +130,31 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "language") {
+                SectionCard(title = stringResource(R.string.settings_language)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val currentLanguage = viewModel.languageOverride
+                        AppLanguage.entries.forEach { language ->
+                            FilterChip(
+                                onClick = { viewModel.setLanguageOverride(language) },
+                                selected = currentLanguage == language,
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (language) {
+                                                AppLanguage.SYSTEM -> R.string.settings_theme_system
+                                                AppLanguage.ENGLISH -> R.string.settings_language_english
+                                                AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_chinese
+                                            },
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
             item(key = "system-prompt") {
                 SectionCard(title = stringResource(R.string.settings_system_prompt)) {
                     OutlinedTextField(

@@ -1,5 +1,7 @@
 package com.lwwzh.edgemind.ui.settings
 
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwwzh.edgemind.core.data.AppSettings
@@ -42,4 +44,25 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setThemeMode(value: ThemeMode) = update { it.copy(themeMode = value) }
     fun setDynamicColor(value: Boolean) = update { it.copy(dynamicColor = value) }
+
+    /**
+     * The platform-stored language choice; empty application locales mean
+     * [AppLanguage.SYSTEM]. Reads the delegate directly — main thread only
+     * (composition), unlike the background-safe snapshot in core/LocalizedContext.
+     */
+    val languageOverride: AppLanguage
+        get() = AppLanguage.fromTag(
+            AppCompatDelegate.getApplicationLocales().let { locales ->
+                if (locales.isEmpty) null else locales[0]?.toLanguageTag()
+            },
+        )
+
+    /** Applies [value] via the platform per-app locale store (recreates the activity). Main thread only. */
+    fun setLanguageOverride(value: AppLanguage) {
+        val tag = value.languageTag
+        AppCompatDelegate.setApplicationLocales(
+            if (tag == null) LocaleListCompat.getEmptyLocaleList()
+            else LocaleListCompat.forLanguageTags(tag),
+        )
+    }
 }

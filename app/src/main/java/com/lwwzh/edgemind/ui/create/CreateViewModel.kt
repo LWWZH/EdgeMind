@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 class CreateViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun str(@StringRes id: Int, vararg args: Any): String =
-        container.appContext.getString(id, *args)
+        container.localizedString(id, *args)
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -223,16 +223,16 @@ class CreateViewModel(private val container: AppContainer) : ViewModel() {
         val ref = _savedRef.value ?: return
         val image = _result.value ?: return
         val req = image.request
-        val appContext = container.appContext
-        val caption = appContext.getString(
+        val localizedContext = container.localizedContext
+        val caption = localizedContext.getString(
             R.string.create_saved_caption,
             req.prompt,
             image.width,
             image.height,
-            appContext.resources.getQuantityString(R.plurals.create_steps, req.steps, req.steps),
-            appContext.getString(R.string.create_cfg_value, String.format(appContext.resources.configuration.locales[0], "%.1f", req.cfgScale)),
+            localizedContext.resources.getQuantityString(R.plurals.create_steps, req.steps, req.steps),
+            localizedContext.getString(R.string.create_cfg_value, String.format(localizedContext.resources.configuration.locales[0], "%.1f", req.cfgScale)),
             image.seed,
-            appContext.getString(req.sampler.labelRes),
+            localizedContext.getString(req.sampler.labelRes),
         )
         append(caption, ref)
         _savedToChat.value = true
