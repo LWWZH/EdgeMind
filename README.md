@@ -24,6 +24,10 @@
   · <a href="#for-developers">Build from source</a>
 </p>
 
+<p align="center">
+  <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 <!--
   Screenshots land after the v0.2.0 release. Drop real device captures in
   docs/screenshots/ (chat.png, audio.png, visual.png, models.png), then
