@@ -28,6 +28,7 @@ data class LocalModel(
     val name: String,
     val file: File,
     val sizeBytes: Long,
+    val lastModified: Long = 0L,
 ) {
     val path: String get() = file.absolutePath
 }
@@ -46,6 +47,16 @@ data class CatalogModel(
     val mmprojFileName: String? = null,
     val mmprojUrl: String? = null,
     val mmprojSizeBytes: Long = 0L,
+    /**
+     * Explicit grouping key for quant variants of one model (issue #8). Blank
+     * means "this entry alone" (the mapper falls back to [id]); never derive
+     * it by parsing [fileName] or [paramsLabel].
+     */
+    val groupKey: String = "",
+    /** Quantisation label of this variant (e.g. "Q4_K_M"); blank when not applicable. */
+    val quantLabel: String = "",
+    /** Quant source/publisher (e.g. "Unsloth"); blank when unknown. */
+    val publisher: String = "",
 )
 
 /** Which speech task an audio.cpp package serves. */
@@ -75,6 +86,8 @@ data class AudioCatalogModel(
     val files: List<AudioFileEntry>,
     /** Model license summary shown in the UI; only permissive entries are catalogued. */
     val license: String,
+    /** Source/publisher where known; blank when unknown. */
+    val publisher: String = "",
 ) {
     val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
 
@@ -94,6 +107,7 @@ data class LocalAudioModel(
     val sizeBytes: Long,
     /** Absolute path of the primary weights file, ready to hand to the loader. */
     val path: String,
+    val lastModified: Long = 0L,
 ) {
     val name: String get() = catalog?.title ?: dir.name
     val family: String? get() = catalog?.family
@@ -130,6 +144,8 @@ data class SdCatalogModel(
     val defaultSteps: Int = 20,
     val defaultCfg: Float = 7.0f,
     val defaultSamplerWire: String = "auto",
+    /** Source/publisher where known; blank when unknown. */
+    val publisher: String = "",
 ) {
     val totalSizeBytes: Long get() = files.sumOf { it.sizeBytes }
 
@@ -156,6 +172,7 @@ data class LocalSdModel(
     val clipGPath: String? = null,
     val vaePath: String? = null,
     val taesdPath: String? = null,
+    val lastModified: Long = 0L,
 ) {
     val name: String get() = catalog?.title ?: dir.name
 
@@ -170,6 +187,32 @@ sealed interface DownloadState {
     }
     data class Failed(val message: String) : DownloadState
 }
+
+/**
+ * File-presence snapshot for downloaded catalog state (issue #8), computed by
+ * the `refresh*` scans so the UI never performs file I/O while composing.
+ * Audio/SD ids are present only when the whole package is present (the same
+ * completeness rule as [AudioCatalogModel.isPackageComplete]).
+ */
+data class DownloadedSnapshot(
+    val llmFileNames: Set<String> = emptySet(),
+    val projectorFileNames: Set<String> = emptySet(),
+    val completeAudioIds: Set<String> = emptySet(),
+    val completeSdIds: Set<String> = emptySet(),
+)
+
+/**
+ * Local-file state published atomically by the `refresh*` scans: the local
+ * lists and the [DownloadedSnapshot] slice they were derived from move
+ * together, so collectors never see a downloaded flag without its local
+ * model (or vice versa) mid-refresh.
+ */
+data class LocalModelsState(
+    val localModels: List<LocalModel> = emptyList(),
+    val localAudioModels: List<LocalAudioModel> = emptyList(),
+    val localSdModels: List<LocalSdModel> = emptyList(),
+    val downloaded: DownloadedSnapshot = DownloadedSnapshot(),
+)
 
 /**
  * Owns GGUF files: discovery in app-external storage, resumable download of the
@@ -200,19 +243,32 @@ class ModelRepository(context: Context) {
     private val _downloads = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloads: StateFlow<Map<String, DownloadState>> = _downloads.asStateFlow()
 
+    private val _localModelsState = MutableStateFlow(LocalModelsState())
+    val localModelsState: StateFlow<LocalModelsState> = _localModelsState.asStateFlow()
+
     fun refreshLocalModels() {
         val files = modelsDir.listFiles { f ->
-            f.isFile && f.name.endsWith(".gguf", ignoreCase = true) &&
-                !f.name.contains("mmproj", ignoreCase = true)
-        }?.sortedByDescending { it.lastModified() } ?: emptyList()
-        _localModels.value = files.map { LocalModel(name = it.name, file = it, sizeBytes = it.length()) }
+            f.isFile && f.name.endsWith(".gguf", ignoreCase = true)
+        } ?: emptyArray()
+        val llmFiles = files
+            .filter { !it.name.contains("mmproj", ignoreCase = true) }
+            .sortedByDescending { it.lastModified() }
+        val newLocals = llmFiles.map {
+            LocalModel(name = it.name, file = it, sizeBytes = it.length(), lastModified = it.lastModified())
+        }
+        _localModelsState.update { state ->
+            state.copy(
+                localModels = newLocals,
+                downloaded = state.downloaded.copy(
+                    llmFileNames = llmFiles.map { it.name }.toSet(),
+                    projectorFileNames = files
+                        .filter { it.name.contains("mmproj", ignoreCase = true) }
+                        .map { it.name }.toSet(),
+                ),
+            )
+        }
+        _localModels.value = newLocals
     }
-
-    fun isDownloaded(catalog: CatalogModel): Boolean =
-        File(modelsDir, catalog.fileName).isFile
-
-    fun isProjectorDownloaded(catalog: CatalogModel): Boolean =
-        projectorFile(catalog) != null
 
     fun projectorFile(catalog: CatalogModel): File? =
         catalog.mmprojFileName
@@ -370,25 +426,32 @@ class ModelRepository(context: Context) {
     fun refreshAudioModels() {
         val dirs = audioModelsDir.listFiles { f -> f.isDirectory }
             ?.sortedByDescending { it.lastModified() } ?: emptyList()
-        _localAudioModels.value = dirs.map { dir ->
+        val completeIds = mutableSetOf<String>()
+        val newLocals = dirs.map { dir ->
             val catalog = AUDIO_CATALOG.firstOrNull { it.id == dir.name }
-            val size = dir.walkTopDown().filter { it.isFile }
-                .sumOf { it.length() }
+            val presentFiles = dir.walkTopDown().filter { it.isFile }.toList()
+            if (catalog != null &&
+                catalog.isPackageComplete(presentFiles.map { it.relativeTo(dir).path }.toSet())
+            ) {
+                completeIds += catalog.id
+            }
+            val size = presentFiles.sumOf { it.length() }
             val path = catalog?.let { File(dir, it.primaryFileName).absolutePath }
-                ?: dir.walkTopDown().firstOrNull { it.isFile }?.absolutePath
+                ?: presentFiles.firstOrNull()?.absolutePath
                 ?: dir.absolutePath
-            LocalAudioModel(id = dir.name, dir = dir, catalog = catalog, sizeBytes = size, path = path)
+            LocalAudioModel(
+                id = dir.name, dir = dir, catalog = catalog, sizeBytes = size, path = path,
+                lastModified = dir.lastModified(),
+            )
         }
+        _localModelsState.update { state ->
+            state.copy(
+                localAudioModels = newLocals,
+                downloaded = state.downloaded.copy(completeAudioIds = completeIds),
+            )
+        }
+        _localAudioModels.value = newLocals
     }
-
-    fun presentAudioFiles(catalog: AudioCatalogModel): Set<String> {
-        val dir = audioPackageDir(catalog.id)
-        if (!dir.isDirectory) return emptySet()
-        return catalog.files.map { it.fileName }.filter { File(dir, it).isFile }.toSet()
-    }
-
-    fun isAudioDownloaded(catalog: AudioCatalogModel): Boolean =
-        catalog.isPackageComplete(presentAudioFiles(catalog))
 
     /** Catalog entry serving the primary file at [path], if it is a known package. */
     fun audioCatalogForPath(path: String): AudioCatalogModel? =
@@ -460,10 +523,16 @@ class ModelRepository(context: Context) {
     fun refreshSdModels() {
         val dirs = sdModelsDir.listFiles { f -> f.isDirectory }
             ?.sortedByDescending { it.lastModified() } ?: emptyList()
-        _localSdModels.value = dirs.map { dir ->
+        val completeIds = mutableSetOf<String>()
+        val newLocals = dirs.map { dir ->
             val catalog = SD_CATALOG.firstOrNull { it.id == dir.name }
-            val size = dir.walkTopDown().filter { it.isFile }
-                .sumOf { it.length() }
+            val presentFilesForCompleteness = dir.walkTopDown().filter { it.isFile }.toList()
+            if (catalog != null &&
+                catalog.isPackageComplete(presentFilesForCompleteness.map { it.relativeTo(dir).path }.toSet())
+            ) {
+                completeIds += catalog.id
+            }
+            val size = presentFilesForCompleteness.sumOf { it.length() }
             fun existing(fileName: String): String? =
                 File(dir, fileName).takeIf { it.isFile }?.absolutePath
             fun byRole(role: SdFileRole): String? =
@@ -497,18 +566,17 @@ class ModelRepository(context: Context) {
                 clipGPath = byRole(SdFileRole.CLIP_G) ?: byNameHint("clip_g"),
                 vaePath = byRole(SdFileRole.VAE) ?: byNameHint("vae"),
                 taesdPath = byRole(SdFileRole.TAESD) ?: byNameHint("taesd"),
+                lastModified = dir.lastModified(),
             )
         }
+        _localModelsState.update { state ->
+            state.copy(
+                localSdModels = newLocals,
+                downloaded = state.downloaded.copy(completeSdIds = completeIds),
+            )
+        }
+        _localSdModels.value = newLocals
     }
-
-    fun presentSdFiles(catalog: SdCatalogModel): Set<String> {
-        val dir = sdPackageDir(catalog.id)
-        if (!dir.isDirectory) return emptySet()
-        return catalog.files.map { it.fileName }.filter { File(dir, it).isFile }.toSet()
-    }
-
-    fun isSdDownloaded(catalog: SdCatalogModel): Boolean =
-        catalog.isPackageComplete(presentSdFiles(catalog))
 
     /** Catalog entry whose primary weights file sits at [path], if any. */
     fun sdCatalogForPath(path: String): SdCatalogModel? =
@@ -605,6 +673,9 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 0.8B",
                 family = "Qwen3.5",
                 paramsLabel = "0.8B · Q4_K_M",
+                groupKey = "qwen3.5-0.8b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_qwen35_0_8b,
                 fileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
@@ -618,6 +689,9 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 2B",
                 family = "Qwen3.5",
                 paramsLabel = "2B · Q4_K_M",
+                groupKey = "qwen3.5-2b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_qwen35_2b,
                 fileName = "Qwen3.5-2B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
@@ -631,6 +705,9 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 4B",
                 family = "Qwen3.5",
                 paramsLabel = "4B · Q4_K_M",
+                groupKey = "qwen3.5-4b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_qwen35_4b,
                 fileName = "Qwen3.5-4B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
@@ -644,6 +721,9 @@ class ModelRepository(context: Context) {
                 title = "Qwen3.5 9B",
                 family = "Qwen3.5",
                 paramsLabel = "9B · Q4_K_M",
+                groupKey = "qwen3.5-9b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_qwen35_9b,
                 fileName = "Qwen3.5-9B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
@@ -658,6 +738,9 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 E2B",
                 family = "Gemma 4",
                 paramsLabel = "E2B · Q4_K_M",
+                groupKey = "gemma4-e2b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_gemma4_e2b,
                 fileName = "gemma-4-E2B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
@@ -671,6 +754,9 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 E4B",
                 family = "Gemma 4",
                 paramsLabel = "E4B · Q4_K_M",
+                groupKey = "gemma4-e4b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_gemma4_e4b,
                 fileName = "gemma-4-E4B-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
@@ -684,6 +770,9 @@ class ModelRepository(context: Context) {
                 title = "Gemma 4 12B",
                 family = "Gemma 4",
                 paramsLabel = "12B · Q4_K_M",
+                groupKey = "gemma4-12b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_gemma4_12b,
                 fileName = "gemma-4-12b-it-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF/resolve/main/gemma-4-12b-it-Q4_K_M.gguf",
@@ -698,6 +787,9 @@ class ModelRepository(context: Context) {
                 title = "MiniCPM5 1B",
                 family = "MiniCPM5",
                 paramsLabel = "1B · Q4_K_M",
+                groupKey = "minicpm5-1b",
+                quantLabel = "Q4_K_M",
+                publisher = "OpenBMB",
                 descriptionRes = R.string.catalog_desc_minicpm5_1b,
                 fileName = "MiniCPM5-1B-Q4_K_M.gguf",
                 url = "https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/main/MiniCPM5-1B-Q4_K_M.gguf",
@@ -708,6 +800,9 @@ class ModelRepository(context: Context) {
                 title = "MiniCPM5 2B",
                 family = "MiniCPM5",
                 paramsLabel = "2B · Q4_K_M",
+                groupKey = "minicpm5-2b",
+                quantLabel = "Q4_K_M",
+                publisher = "OpenBMB",
                 descriptionRes = R.string.catalog_desc_minicpm5_2b,
                 fileName = "MiniCPM5-2B-Q4_K_M.gguf",
                 url = "https://huggingface.co/openbmb/MiniCPM5-2B-GGUF/resolve/main/MiniCPM5-2B-Q4_K_M.gguf",
@@ -719,6 +814,9 @@ class ModelRepository(context: Context) {
                 title = "SmolLM3 3B",
                 family = "SmolLM3",
                 paramsLabel = "3B · Q4_K_M",
+                groupKey = "smollm3-3b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_smollm3_3b,
                 fileName = "SmolLM3-3B-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/SmolLM3-3B-GGUF/resolve/main/SmolLM3-3B-Q4_K_M.gguf",
@@ -730,6 +828,9 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 1B Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "1.2B · Q4_K_M",
+                groupKey = "llama-3.2-1b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_llama_3_2_1b,
                 fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
@@ -740,6 +841,9 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 3B Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "3.2B · Q4_K_M",
+                groupKey = "llama-3.2-3b",
+                quantLabel = "Q4_K_M",
+                publisher = "Unsloth",
                 descriptionRes = R.string.catalog_desc_llama_3_2_3b,
                 fileName = "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
                 url = "https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
@@ -750,6 +854,9 @@ class ModelRepository(context: Context) {
                 title = "Llama 3.2 11B Vision Instruct",
                 family = "Llama 3.2",
                 paramsLabel = "11B · Q4_K_M",
+                groupKey = "llama-3.2-11b-vision",
+                quantLabel = "Q4_K_M",
+                publisher = "leafspark",
                 descriptionRes = R.string.catalog_desc_llama_3_2_11b_vision,
                 fileName = "Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
                 url = "https://huggingface.co/leafspark/Llama-3.2-11B-Vision-Instruct-GGUF/resolve/main/Llama-3.2-11B-Vision-Instruct.Q4_K_M.gguf",
@@ -784,6 +891,7 @@ class ModelRepository(context: Context) {
                     ),
                 ),
                 license = "MIT (moonshine-ai/moonshine-streaming-small)",
+                publisher = "moonshine-ai",
             ),
             AudioCatalogModel(
                 id = "parakeet-tdt",
@@ -800,6 +908,7 @@ class ModelRepository(context: Context) {
                     ),
                 ),
                 license = "CC-BY-4.0 (nvidia/parakeet-tdt-0.6b-v3); attribution required",
+                publisher = "NVIDIA",
             ),
             AudioCatalogModel(
                 id = "pocket-tts-small",
@@ -822,6 +931,7 @@ class ModelRepository(context: Context) {
                     ),
                 ),
                 license = "CC-BY-4.0 (kyutai/pocket-tts); attribution required",
+                publisher = "Kyutai",
             ),
         )
 
@@ -852,6 +962,7 @@ class ModelRepository(context: Context) {
                 defaultSteps = 20,
                 defaultCfg = 7.0f,
                 defaultSamplerWire = "euler_a",
+                publisher = "stable-diffusion-v1-5",
             ),
         )
     }

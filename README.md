@@ -114,8 +114,8 @@ Your first chat takes about five minutes, most of it downloading:
 2. **Download a starter model** — unsure? Start with **Qwen3.5 0.8B**
    (~0.5 GB, the fastest way to try EdgeMind) or **Qwen3.5 2B** (~1.3 GB)
    for everyday chat. Interrupted downloads resume where they left off.
-   You can also tap *Import .gguf from device* to use a model file you
-   already have.
+   You can also tap *Import* in the Models top bar to use a model file
+   you already have.
 3. **Load it** — tap *Load* on the model card. The model pill at the top
    of the chat always shows what is loaded; tapping it jumps back to
    Models. EdgeMind reloads your last model automatically when you
@@ -152,7 +152,14 @@ working cache for the conversation. Pick by the RAM your phone can spare:
 | Best effort | Qwen3.5 9B, Gemma 4 12B, Llama 3.2 11B Vision | ~5.7–7.1 GB | 12 GB+ RAM flagships |
 
 The full in-app catalog, grouped by family (quants from Unsloth where
-available, otherwise official or community conversions):
+available, otherwise official or community conversions). In the app, the
+Models screen splits the catalog by kind (**Text / Speech / Image**) and by
+**On device** vs. **Discover**, with search, family/status/capability/size
+filters and sorting, so the catalog stays browsable as it grows. Each card
+shows size and capabilities up front with details one tap away; multimodal
+models also show their optional vision projector with the combined size
+before you download anything, and in-progress downloads stay pinned at the
+top of the screen:
 
 **Qwen3.5** (Unsloth)
 

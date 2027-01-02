@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,14 +18,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -34,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,30 +44,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwwzh.edgemind.R
 import com.lwwzh.edgemind.core.inference.AudioEngineState
 import com.lwwzh.edgemind.core.inference.EngineState
 import com.lwwzh.edgemind.core.inference.SdEngineState
-import com.lwwzh.edgemind.core.models.AudioCatalogModel
-import com.lwwzh.edgemind.core.models.AudioTask
-import com.lwwzh.edgemind.core.models.CatalogModel
-import com.lwwzh.edgemind.core.models.DownloadState
-import com.lwwzh.edgemind.core.models.LocalAudioModel
-import com.lwwzh.edgemind.core.models.LocalModel
-import com.lwwzh.edgemind.core.models.LocalSdModel
-import com.lwwzh.edgemind.core.models.SdCatalogModel
 import com.lwwzh.edgemind.ui.ModelsSection
 import com.lwwzh.edgemind.ui.formatBytes
-import com.lwwzh.edgemind.ui.formatParamCount
-import com.lwwzh.edgemind.ui.modelsSectionIndex
-import java.io.File
-import java.util.Locale
 
+/** Flat list model rendered by the Models LazyColumn; built from the grouped visible entries. */
+private sealed interface ModelsListItem {
+    val key: String
+
+    data class Intro(override val key: String = "intro") : ModelsListItem
+    data class Header(override val key: String, val category: String) : ModelsListItem
+    data class EntryGroup(override val key: String, val group: List<CatalogEntryUi>) : ModelsListItem
+    data class EmptyOnDevice(override val key: String = "empty-on-device") : ModelsListItem
+    data class EmptyFiltered(override val key: String = "empty-filtered") : ModelsListItem
+    data class Footer(override val key: String = "footer") : ModelsListItem
+}
+
+/**
+ * Models screen (issue #8): kind + On device/Discover segments, pinned
+ * search/filter/sort, one shared entry card, and a pinned active-downloads
+ * summary. Studio CTAs preselect kind/segment through the ViewModel
+ * ([ModelsViewModel.onOpenRequest]) instead of scrolling a fixed list.
+ * Window insets stay owned by the root scaffold in EdgeMindNav: the inner
+ * Scaffold/TopAppBar keep `WindowInsets(0, 0, 0, 0)`.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelsScreen(
@@ -82,15 +84,18 @@ fun ModelsScreen(
     sectionRequestId: Int = 0,
     onClose: (() -> Unit)? = null,
 ) {
-    val localModels by viewModel.localModels.collectAsStateWithLifecycle()
-    val localAudioModels by viewModel.localAudioModels.collectAsStateWithLifecycle()
-    val localSdModels by viewModel.localSdModels.collectAsStateWithLifecycle()
-    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
+    val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val visible by viewModel.visibleEntries.collectAsStateWithLifecycle()
+    val kind by viewModel.kind.collectAsStateWithLifecycle()
+    val segment by viewModel.segment.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+    val importing by viewModel.importing.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val revealRequest by viewModel.revealRequest.collectAsStateWithLifecycle()
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
     val audioEngineState by viewModel.audioEngineState.collectAsStateWithLifecycle()
     val sdEngineState by viewModel.sdEngineState.collectAsStateWithLifecycle()
-    val importing by viewModel.importing.collectAsStateWithLifecycle()
-    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(errorMessage) {
@@ -100,43 +105,124 @@ fun ModelsScreen(
         }
     }
 
-    // Section-aware entry (issue #4): scroll to the requested engine section
-    // whenever a studio CTA re-requests it (requestId changes even for the
-    // same section). Index math mirrors the LazyColumn order below and is
-    // pinned by StudioNavTest.
-    val listState = rememberLazyListState()
+    // Studio CTA: preselect kind (+ derived segment) directly; the request id
+    // re-applies even when the same kind is requested twice in a row.
     LaunchedEffect(section, sectionRequestId) {
-        val index = modelsSectionIndex(
-            section = section,
-            localTextCount = localModels.size,
-            localAudioCount = localAudioModels.size,
-            localSdCount = localSdModels.size,
-            llmGroupSizes = viewModel.catalog.groupBy { it.family }.values.map { it.size },
-            audioGroupSizes = viewModel.audioCatalog.groupBy { it.task }.values.map { it.size },
-        )
-        try {
-            listState.scrollToItem(index)
-        } catch (e: IllegalArgumentException) {
-            // Anchor outside the current item count (lists still refreshing);
-            // the section header remains reachable by scrolling.
-        }
+        viewModel.onOpenRequest(section, sectionRequestId)
+    }
+
+    // Entry search text embeds resolved (localized) descriptions; rebuild it
+    // when the effective configuration/locale changes under a live screen.
+    val configuration = LocalConfiguration.current
+    LaunchedEffect(configuration) {
+        viewModel.refreshLocalizedEntries()
     }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) viewModel.importFromUri(uri)
+        if (uri != null) {
+            viewModel.importFromUri(uri)
+            viewModel.selectKind(ModelsSection.TEXT)
+            viewModel.selectSegment(ModelsSegment.ON_DEVICE)
+        }
     }
 
-    val loaded = engineState as? EngineState.Loaded
-    val isLoading = engineState is EngineState.Loading
-    val audioLoaded = audioEngineState as? AudioEngineState.Loaded
+    val isLoadingLlm = engineState is EngineState.Loading
     val isLoadingAudio = audioEngineState is AudioEngineState.Loading
-    val sdLoaded = sdEngineState as? SdEngineState.Loaded
     val isLoadingSd = sdEngineState is SdEngineState.Loading
-    var confirmDelete by remember { mutableStateOf<LocalModel?>(null) }
-    var confirmDeleteAudio by remember { mutableStateOf<LocalAudioModel?>(null) }
-    var confirmDeleteSd by remember { mutableStateOf<LocalSdModel?>(null) }
+    val loadingFileNames = listOfNotNull(
+        (engineState as? EngineState.Loading)?.modelPath?.substringAfterLast('/'),
+        (audioEngineState as? AudioEngineState.Loading)?.modelPath?.substringAfterLast('/'),
+        (sdEngineState as? SdEngineState.Loading)?.modelPath?.substringAfterLast('/'),
+    )
+
+    var confirmDeleteEntry by remember { mutableStateOf<CatalogEntryUi?>(null) }
+    var expandedGroupKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val categories = remember(entries, kind) { availableCategories(entries, kind) }
+
+    val cardActions = remember {
+        CatalogEntryActions(
+            onDownload = { viewModel.entryDownload(it) },
+            onCancel = { entry, projector -> viewModel.entryCancel(entry, projector) },
+            onDownloadProjector = { viewModel.entryDownloadProjector(it) },
+            onToggleLoad = { viewModel.entryToggleLoad(it) },
+            onDelete = { confirmDeleteEntry = it },
+        )
+    }
+
+    // Build the flat item list the LazyColumn renders. Headers appear when
+    // the category changes; reveal scrolling looks keys up in this exact
+    // list, so no index arithmetic mirrors the layout any more.
+    val listItems = remember(visible.groups, kind, segment, filter) {
+        val items = mutableListOf<ModelsListItem>()
+        if (visible.groups.isEmpty()) {
+            if (visible.totalCount == 0 && segment == ModelsSegment.ON_DEVICE) {
+                items += ModelsListItem.EmptyOnDevice()
+            } else {
+                items += ModelsListItem.EmptyFiltered()
+            }
+            return@remember items
+        }
+        if (segment == ModelsSegment.DISCOVER && !filter.hasActiveFilters) {
+            items += ModelsListItem.Intro()
+        }
+        var lastCategory: String? = null
+        val headerOccurrences = mutableMapOf<String, Int>()
+        visible.groups.forEach { group ->
+            val category = group.first().category
+            // Imported/unknown locals have no family; they render without a header.
+            // MRU order can revisit a family, so header keys carry an occurrence
+            // counter to stay unique in the LazyColumn.
+            if (category.isNotBlank() && category != lastCategory) {
+                lastCategory = category
+                val occurrence = (headerOccurrences[category] ?: 0) + 1
+                headerOccurrences[category] = occurrence
+                items += ModelsListItem.Header(
+                    key = "header-${kind.name}-$segment-$category-$occurrence",
+                    category = category,
+                )
+            }
+            items += ModelsListItem.EntryGroup(
+                key = "group-${group.first().groupKey}",
+                group = group,
+            )
+        }
+        items += ModelsListItem.Footer()
+        items
+    }
+
+    val listState = rememberLazyListState()
+    // Scroll at most once per reveal request, retrying while the cleared-filter
+    // list settles; download-progress ticks rebuild listItems but must not
+    // keep yanking the scroll position back.
+    var handledRevealNonce by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(listItems, revealRequest) {
+        val request = revealRequest ?: return@LaunchedEffect
+        if (request.nonce == handledRevealNonce) return@LaunchedEffect
+        val targetEntry = entries.firstOrNull { it.key == request.entryKey }
+        if (targetEntry == null || targetEntry.kind != kind || targetEntry.homeSegment != segment) {
+            // Gone, or moved to another kind/segment since the tap (e.g. its
+            // download just completed): stop retrying instead of scrolling
+            // whenever the user later happens to land on that segment.
+            handledRevealNonce = request.nonce
+            return@LaunchedEffect
+        }
+        val index = listItems.indexOfFirst { item ->
+            item is ModelsListItem.EntryGroup && item.group.any { it.key == request.entryKey }
+        }
+        if (index >= 0) {
+            handledRevealNonce = request.nonce
+            val item = listItems[index] as ModelsListItem.EntryGroup
+            expandedGroupKeys = expandedGroupKeys + item.group.first().groupKey
+            try {
+                listState.scrollToItem(index)
+            } catch (e: IllegalArgumentException) {
+                // Anchor outside the current item count (lists still refreshing).
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -157,827 +243,214 @@ fun ModelsScreen(
                         }
                     }
                 },
+                actions = {
+                    TextButton(
+                        onClick = { importLauncher.launch(arrayOf("*/*")) },
+                        enabled = !importing,
+                    ) {
+                        Icon(Icons.Filled.FolderOpen, contentDescription = null)
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            if (importing) stringResource(R.string.models_importing)
+                            else stringResource(R.string.models_import_action),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
-        LazyColumn(
-            state = listState,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "intro") {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
+            if (importing) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            if (activeDownloads.isNotEmpty() || loadingFileNames.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    if (activeDownloads.isNotEmpty()) {
+                        ActiveDownloadsBar(
+                            items = activeDownloads,
+                            onCancel = { cancelKey -> viewModel.cancelDownload(cancelKey) },
+                            onReveal = { entryKey -> viewModel.revealEntry(entryKey) },
+                        )
+                    }
+                    loadingFileNames.forEach { fileName ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Memory, contentDescription = null)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.models_intro_title), style = MaterialTheme.typography.titleMedium)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.models_intro_body),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (isLoading) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(8.dp))
-                                Text(
-                                    text = stringResource(R.string.models_loading_file, File((engineState as EngineState.Loading).modelPath).name),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                        if (isLoadingAudio) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(8.dp))
-                                Text(
-                                    text = stringResource(R.string.models_loading_file, File((audioEngineState as AudioEngineState.Loading).modelPath).name),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                        if (isLoadingSd) {
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(8.dp))
-                                Text(
-                                    text = stringResource(R.string.models_loading_file, File((sdEngineState as SdEngineState.Loading).modelPath).name),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "downloaded-header") {
-                Text(stringResource(R.string.models_downloaded_header), style = MaterialTheme.typography.titleMedium)
-            }
-
-            if (localModels.isEmpty()) {
-                item(key = "downloaded-empty") {
-                    Text(
-                        text = stringResource(R.string.models_empty_downloaded),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                items(localModels, key = { it.path }) { model ->
-                    val isLoaded = loaded?.modelPath == model.path
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = model.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = formatBytes(model.sizeBytes),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (isLoaded) {
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text(stringResource(R.string.common_loaded)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                    )
-                                }
-                                IconButton(onClick = { confirmDelete = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_model_cd))
-                                }
-                            }
-                            if (loaded?.info != null && isLoaded) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = stringResource(
-                                        R.string.models_loaded_info,
-                                        loaded.info.description,
-                                        formatParamCount(loaded.info.paramCount),
-                                        loaded.info.contextSize,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (isLoaded) {
-                                    OutlinedButton(onClick = { viewModel.unloadModel() }) {
-                                        Text(stringResource(R.string.common_unload))
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { viewModel.loadModel(model) },
-                                        enabled = !isLoading,
-                                    ) {
-                                        Text(if (isLoading) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (localAudioModels.isNotEmpty()) {
-                item(key = "audio-downloaded-header") {
-                    Text(stringResource(R.string.models_speech_on_device_header), style = MaterialTheme.typography.titleMedium)
-                }
-
-                items(localAudioModels, key = { "audio-${it.path}" }) { model ->
-                    val isAudioLoaded = audioLoaded?.modelPath == model.path
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = model.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.models_local_speech_meta,
-                                            model.task?.name ?: stringResource(R.string.models_speech_fallback_task),
-                                            model.family ?: "audio.cpp",
-                                            formatBytes(model.sizeBytes),
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    model.catalog?.license?.let { license ->
-                                        Text(
-                                            text = license,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                if (isAudioLoaded) {
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text(stringResource(R.string.common_loaded)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                    )
-                                }
-                                IconButton(onClick = { confirmDeleteAudio = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_speech_model_cd))
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (isAudioLoaded) {
-                                    OutlinedButton(onClick = { viewModel.unloadAudioModel(model) }) {
-                                        Text(stringResource(R.string.common_unload))
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { viewModel.loadAudioModel(model) },
-                                        enabled = !isLoadingAudio,
-                                    ) {
-                                        Text(if (isLoadingAudio) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
-                                    }
-                                }
-                            }
-                            if (isAudioLoaded) {
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = stringResource(R.string.models_audio_loaded_note),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (localSdModels.isNotEmpty()) {
-                item(key = "sd-downloaded-header") {
-                    Text(stringResource(R.string.models_image_on_device_header), style = MaterialTheme.typography.titleMedium)
-                }
-
-                items(localSdModels, key = { "sd-${it.primaryPath}" }) { model ->
-                    val isSdLoaded = sdLoaded?.modelPath == model.primaryPath
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = model.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.models_local_sd_meta,
-                                            model.catalog?.family ?: "stable-diffusion.cpp",
-                                            formatBytes(model.sizeBytes),
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    model.catalog?.license?.let { license ->
-                                        Text(
-                                            text = license,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                if (isSdLoaded) {
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text(stringResource(R.string.common_loaded)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                    )
-                                }
-                                IconButton(onClick = { confirmDeleteSd = model }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.models_delete_image_model_cd))
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (isSdLoaded) {
-                                    OutlinedButton(onClick = { viewModel.unloadSdModel(model) }) {
-                                        Text(stringResource(R.string.common_unload))
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { viewModel.loadSdModel(model) },
-                                        enabled = !isLoadingSd,
-                                    ) {
-                                        Text(if (isLoadingSd) stringResource(R.string.common_loading) else stringResource(R.string.common_load))
-                                    }
-                                }
-                            }
-                            if (isSdLoaded) {
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = stringResource(R.string.models_sd_loaded_note),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "import") {
-                OutlinedButton(
-                    onClick = { importLauncher.launch(arrayOf("*/*")) },
-                    enabled = !importing,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Filled.FolderOpen, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text(if (importing) stringResource(R.string.models_importing) else stringResource(R.string.models_import_button))
-                }
-                if (importing) {
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-            }
-
-            item(key = "catalog-header") {
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.models_available_header), style = MaterialTheme.typography.titleMedium)
-            }
-
-            viewModel.catalog.groupBy { it.family }.forEach { (family, models) ->
-                item(key = "catalog-family-$family") {
-                    Text(
-                        text = family,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                items(models, key = { it.id }) { catalog ->
-                    CatalogCard(
-                        catalog = catalog,
-                        state = downloads[catalog.id] ?: DownloadState.Idle,
-                        downloaded = viewModel.isDownloaded(catalog),
-                        onDownload = { viewModel.download(catalog) },
-                        onCancel = { viewModel.cancelDownload(catalog.id) },
-                        projectorState = downloads[viewModel.projectorKey(catalog.id)]
-                            ?: DownloadState.Idle,
-                        projectorDownloaded = viewModel.isProjectorDownloaded(catalog),
-                        onDownloadProjector = { viewModel.downloadProjector(catalog) },
-                        onCancelProjector = { viewModel.cancelProjector(catalog) },
-                    )
-                }
-            }
-
-            item(key = "audio-catalog-header") {
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.models_speech_download_header), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.models_speech_download_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            viewModel.audioCatalog.groupBy { it.task }.forEach { (task, models) ->
-                item(key = "audio-family-$task") {
-                    Text(
-                        text = if (task == AudioTask.ASR) stringResource(R.string.models_task_asr_header) else stringResource(R.string.models_task_tts_header),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-                items(models, key = { "audio-catalog-${it.id}" }) { catalog ->
-                    AudioCatalogCard(
-                        catalog = catalog,
-                        state = downloads[catalog.id] ?: DownloadState.Idle,
-                        downloaded = viewModel.isAudioDownloaded(catalog),
-                        onDownload = { viewModel.downloadAudio(catalog) },
-                        onCancel = { viewModel.cancelAudioDownload(catalog.id) },
-                    )
-                }
-            }
-
-            item(key = "sd-catalog-header") {
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.models_image_download_header), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.models_image_download_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            items(viewModel.sdCatalog, key = { "sd-catalog-${it.id}" }) { catalog ->
-                SdCatalogCard(
-                    catalog = catalog,
-                    state = downloads[catalog.id] ?: DownloadState.Idle,
-                    downloaded = viewModel.isSdDownloaded(catalog),
-                    onDownload = { viewModel.downloadSd(catalog) },
-                    onCancel = { viewModel.cancelSdDownload(catalog.id) },
-                )
-            }
-
-            item(key = "footer") {
-                Text(
-                    text = stringResource(R.string.models_footer),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-
-    confirmDelete?.let { model ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text(stringResource(R.string.models_delete_title)) },
-            text = {
-                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteModel(model)
-                        confirmDelete = null
-                    },
-                ) { Text(stringResource(R.string.common_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
-    }
-
-    confirmDeleteSd?.let { model ->
-        AlertDialog(
-            onDismissRequest = { confirmDeleteSd = null },
-            title = { Text(stringResource(R.string.models_delete_image_title)) },
-            text = {
-                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteSdModel(model)
-                        confirmDeleteSd = null
-                    },
-                ) { Text(stringResource(R.string.common_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteSd = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
-    }
-
-    confirmDeleteAudio?.let { model ->
-        AlertDialog(
-            onDismissRequest = { confirmDeleteAudio = null },
-            title = { Text(stringResource(R.string.models_delete_speech_title)) },
-            text = {
-                Text(stringResource(R.string.models_delete_body, model.name, formatBytes(model.sizeBytes)))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteAudioModel(model)
-                        confirmDeleteAudio = null
-                    },
-                ) { Text(stringResource(R.string.common_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteAudio = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
-    }
-}
-
-@Composable
-private fun CatalogCard(
-    catalog: CatalogModel,
-    state: DownloadState,
-    downloaded: Boolean,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-    projectorState: DownloadState = DownloadState.Idle,
-    projectorDownloaded: Boolean = false,
-    onDownloadProjector: () -> Unit = {},
-    onCancelProjector: () -> Unit = {},
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(catalog.title, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "${catalog.paramsLabel} · ${formatBytes(catalog.sizeBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (downloaded) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(stringResource(R.string.models_on_device_chip)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
-
-            when (state) {
-                is DownloadState.Running -> {
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(
-                                R.string.models_download_progress,
-                                formatBytes(state.downloadedBytes),
-                                formatBytes(state.totalBytes),
-                                (state.fraction * 100).toInt(),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
-                        }
-                    }
-                }
-                is DownloadState.Failed -> {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onDownload) {
-                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.models_retry_download))
-                    }
-                }
-                DownloadState.Idle -> {
-                    if (!downloaded) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onDownload) {
-                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.common_download))
-                        }
-                    }
-                }
-            }
-
-            if (catalog.mmprojFileName != null) {
-                Spacer(Modifier.height(12.dp))
-                if (projectorDownloaded) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.size(6.dp))
-                        Text(
-                            stringResource(R.string.models_projector_on_device),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else when (val pState = projectorState) {
-                    is DownloadState.Running -> {
-                        Text(
-                            stringResource(R.string.models_projector_downloading, formatBytes(catalog.mmprojSizeBytes)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { pState.fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = stringResource(
-                                R.string.models_download_progress,
-                                formatBytes(pState.downloadedBytes),
-                                formatBytes(pState.totalBytes),
-                                (pState.fraction * 100).toInt(),
-                            ),
-                                style = MaterialTheme.typography.bodySmall,
+                                text = stringResource(R.string.models_loading_file, fileName),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            ModelsFilterControls(
+                kind = kind,
+                segment = segment,
+                filter = filter,
+                categories = categories,
+                shownCount = visible.shownCount,
+                totalCount = visible.totalCount,
+                onSelectKind = { viewModel.selectKind(it) },
+                onSelectSegment = { viewModel.selectSegment(it) },
+                onQueryChange = { viewModel.setQuery(it) },
+                onToggleCategory = { viewModel.toggleCategory(it) },
+                onToggleStatus = { viewModel.toggleStatus(it) },
+                onToggleCapability = { viewModel.toggleCapability(it) },
+                onSelectSizeBucket = { viewModel.setSizeBucket(it) },
+                onSelectSort = { viewModel.setSort(it) },
+                onClearFilters = { viewModel.clearFilters() },
+            )
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(listItems, key = { it.key }) { item ->
+                    when (item) {
+                        is ModelsListItem.Intro -> IntroCard(kind = kind)
+                        is ModelsListItem.Header -> Text(
+                            text = categoryDisplayLabel(kind, item.category),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        is ModelsListItem.EntryGroup -> {
+                            val groupKey = item.group.first().groupKey
+                            val entryKind = item.group.first().kind
+                            CatalogEntryGroupCard(
+                                group = item.group,
+                                expanded = groupKey in expandedGroupKeys,
+                                onToggleExpanded = {
+                                    expandedGroupKeys = if (groupKey in expandedGroupKeys) {
+                                        expandedGroupKeys - groupKey
+                                    } else {
+                                        expandedGroupKeys + groupKey
+                                    }
+                                },
+                                isLoadingKind = when (entryKind) {
+                                    ModelsSection.TEXT -> isLoadingLlm
+                                    ModelsSection.SPEECH -> isLoadingAudio
+                                    ModelsSection.IMAGE -> isLoadingSd
+                                },
+                                actions = cardActions,
+                            )
+                        }
+                        is ModelsListItem.EmptyOnDevice -> Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.models_empty_on_device),
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = onCancelProjector, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_projector_download_cd))
+                            Button(onClick = { viewModel.selectSegment(ModelsSegment.DISCOVER) }) {
+                                Text(stringResource(R.string.models_browse_models))
                             }
                         }
-                    }
-                    is DownloadState.Failed -> {
-                        Text(
-                            text = pState.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = onDownloadProjector) {
-                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.models_retry_projector_download))
-                        }
-                    }
-                    DownloadState.Idle -> {
-                        OutlinedButton(onClick = onDownloadProjector) {
-                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
+                        is ModelsListItem.EmptyFiltered -> Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Text(
-                                stringResource(
-                                    R.string.models_projector_download_button,
-                                    formatBytes(catalog.mmprojSizeBytes),
-                                ),
+                                text = stringResource(R.string.models_no_results),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Button(onClick = { viewModel.clearFilters() }) {
+                                Text(stringResource(R.string.models_clear_filters))
+                            }
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AudioCatalogCard(
-    catalog: AudioCatalogModel,
-    state: DownloadState,
-    downloaded: Boolean,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(catalog.title, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "${catalog.task.name} · ${formatBytes(catalog.totalSizeBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (downloaded) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(stringResource(R.string.models_on_device_chip)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.models_license, catalog.license),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            when (state) {
-                is DownloadState.Running -> {
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(
-                                R.string.models_download_progress,
-                                formatBytes(state.downloadedBytes),
-                                formatBytes(state.totalBytes),
-                                (state.fraction * 100).toInt(),
-                            ),
+                        is ModelsListItem.Footer -> Text(
+                            text = stringResource(R.string.models_footer),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
-                        }
-                    }
-                }
-                is DownloadState.Failed -> {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onDownload) {
-                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.models_retry_download))
-                    }
-                }
-                DownloadState.Idle -> {
-                    if (!downloaded) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onDownload) {
-                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.common_download))
-                        }
                     }
                 }
             }
         }
     }
+
+    confirmDeleteEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteEntry = null },
+            title = {
+                Text(
+                    stringResource(
+                        when (entry.kind) {
+                            ModelsSection.TEXT -> R.string.models_delete_title
+                            ModelsSection.SPEECH -> R.string.models_delete_speech_title
+                            ModelsSection.IMAGE -> R.string.models_delete_image_title
+                        },
+                    ),
+                )
+            },
+            text = {
+                Text(stringResource(R.string.models_delete_body, entry.title, formatBytes(entry.sizeBytes)))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.entryDelete(entry)
+                        confirmDeleteEntry = null
+                    },
+                ) { Text(stringResource(R.string.common_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteEntry = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun SdCatalogCard(
-    catalog: SdCatalogModel,
-    state: DownloadState,
-    downloaded: Boolean,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun IntroCard(kind: ModelsSection) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(catalog.title, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "${catalog.family} · ${formatBytes(catalog.totalSizeBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (downloaded) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(stringResource(R.string.models_on_device_chip)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Memory, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    stringResource(R.string.models_intro_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(stringResource(catalog.descriptionRes), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.models_license, catalog.license),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(
-                    R.string.models_recommended_defaults,
-                    pluralStringResource(R.plurals.create_steps, catalog.defaultSteps, catalog.defaultSteps),
-                    catalog.defaultCfg,
-                    catalog.defaultSamplerWire,
+                    when (kind) {
+                        ModelsSection.TEXT -> R.string.models_intro_body
+                        ModelsSection.SPEECH -> R.string.models_speech_download_body
+                        ModelsSection.IMAGE -> R.string.models_image_download_body
+                    },
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
             )
-
-            when (state) {
-                is DownloadState.Running -> {
-                    Spacer(Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(
-                                R.string.models_download_progress,
-                                formatBytes(state.downloadedBytes),
-                                formatBytes(state.totalBytes),
-                                (state.fraction * 100).toInt(),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.models_cancel_download_cd))
-                        }
-                    }
-                }
-                is DownloadState.Failed -> {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onDownload) {
-                        Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.models_retry_download))
-                    }
-                }
-                DownloadState.Idle -> {
-                    if (!downloaded) {
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(onClick = onDownload) {
-                            Icon(Icons.Filled.CloudDownload, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.common_download))
-                        }
-                    }
-                }
+            if (kind == ModelsSection.TEXT) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.models_empty_downloaded_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

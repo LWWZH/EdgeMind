@@ -14,18 +14,29 @@ import com.lwwzh.edgemind.core.models.AudioCatalogModel
 import com.lwwzh.edgemind.core.models.AudioTask
 import com.lwwzh.edgemind.core.models.CatalogModel
 import com.lwwzh.edgemind.core.models.DownloadState
+import com.lwwzh.edgemind.core.models.DownloadedSnapshot
 import com.lwwzh.edgemind.core.models.LocalAudioModel
 import com.lwwzh.edgemind.core.models.LocalModel
 import com.lwwzh.edgemind.core.models.LocalSdModel
 import com.lwwzh.edgemind.core.models.ModelRepository
 import com.lwwzh.edgemind.core.models.SdCatalogModel
 import com.lwwzh.edgemind.di.AppContainer
+import com.lwwzh.edgemind.ui.ModelsSection
+import com.lwwzh.edgemind.ui.formatParamCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** One reveal-entry request from the active-downloads bar; [nonce] re-triggers identical taps. */
+data class RevealRequest(val entryKey: String, val nonce: Int)
+
+private fun <T> Set<T>.toggle(value: T): Set<T> =
+    if (value in this) this - value else this + value
 
 class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
@@ -54,6 +65,223 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     val catalog: List<CatalogModel> = ModelRepository.CATALOG
 
+    // ---- Unified catalog-entry model + browse state (issue #8) ----
+    // Kind/segment/filter state is session-only ViewModel state (survives
+    // rotation and overlay close/reopen via the activity-scoped ViewModel);
+    // opening, filtering or searching Models never loads/unloads an engine.
+
+    private val _kind = MutableStateFlow(ModelsSection.TEXT)
+    val kind: StateFlow<ModelsSection> = _kind
+
+    private val _segment = MutableStateFlow(ModelsSegment.DISCOVER)
+    val segment: StateFlow<ModelsSegment> = _segment
+
+    /** Kind from an open request that arrived before [entries] first emitted; segment is derived once they do. */
+    private val _pendingOpenKind = MutableStateFlow<ModelsSection?>(null)
+
+    private val _filter = MutableStateFlow(ModelsFilterState())
+    val filter: StateFlow<ModelsFilterState> = _filter
+
+    /** Bumped when the effective locale changes so resolved search text/description strings rebuild. */
+    private val _localeTick = MutableStateFlow(0)
+
+    // Entries rebuild on every download-progress tick; cache resolved strings
+    // per locale tick instead of hitting resources that often.
+    private val descriptionCache = mutableMapOf<Int, String>()
+    private var descriptionCacheTick = -1
+
+    private data class EntriesInputs(
+        val localModels: List<LocalModel>,
+        val localAudioModels: List<LocalAudioModel>,
+        val localSdModels: List<LocalSdModel>,
+        val snapshot: DownloadedSnapshot,
+        val downloads: Map<String, DownloadState>,
+    )
+
+    // Local lists + downloaded snapshot arrive as one atomic repository state,
+    // so an entry never appears downloaded without its local model (or reverse).
+    private val entriesInputs = combine(
+        container.modelRepository.localModelsState, downloads,
+    ) { localState, activeDownloads ->
+        EntriesInputs(
+            localState.localModels, localState.localAudioModels, localState.localSdModels,
+            localState.downloaded, activeDownloads,
+        )
+    }
+
+    /** Every catalog/local model as one entry list; no file I/O happens in composition. */
+    val entries: StateFlow<List<CatalogEntryUi>> = combine(
+        entriesInputs, engineState, audioEngineState, sdEngineState, _localeTick,
+    ) { input, llmState, audioState, sdState, tick ->
+        if (tick != descriptionCacheTick) {
+            descriptionCacheTick = tick
+            descriptionCache.clear()
+        }
+        val built = buildCatalogEntries(
+            llmCatalog = catalog,
+            audioCatalog = audioCatalog,
+            sdCatalog = sdCatalog,
+            localModels = input.localModels,
+            localAudioModels = input.localAudioModels,
+            localSdModels = input.localSdModels,
+            snapshot = input.snapshot,
+            downloads = input.downloads,
+            loadedLlmPath = (llmState as? EngineState.Loaded)?.modelPath,
+            loadedAudioPath = (audioState as? AudioEngineState.Loaded)?.modelPath,
+            loadedSdPath = (sdState as? SdEngineState.Loaded)?.modelPath,
+            loadedInfoText = (llmState as? EngineState.Loaded)?.info?.let { info ->
+                container.localizedString(
+                    R.string.models_loaded_info,
+                    info.description,
+                    formatParamCount(info.paramCount),
+                    info.contextSize,
+                )
+            },
+            projectorKey = { container.modelRepository.projectorKey(it) },
+            resolveString = { res -> descriptionCache.getOrPut(res) { container.localizedString(res) } },
+        )
+        // Apply a segment derivation that was requested before entries existed.
+        _pendingOpenKind.value?.let { pendingKind ->
+            _segment.value = segmentForKind(built, pendingKind)
+            _pendingOpenKind.value = null
+        }
+        built
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Entries after kind/segment/search/filter/sort, grouped for display. */
+    val visibleEntries: StateFlow<ModelsVisibleResult> = combine(
+        entries, _kind, _segment, _filter,
+    ) { all, kind, segment, filter ->
+        visibleModels(all, kind, segment, filter)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ModelsVisibleResult(emptyList(), 0, 0))
+
+    /** Running/failed downloads for the pinned summary bar. */
+    val activeDownloads: StateFlow<List<ActiveDownloadUi>> = combine(
+        entries, downloads,
+    ) { all, active -> activeDownloadsFrom(all, active) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _revealRequest = MutableStateFlow<RevealRequest?>(null)
+    val revealRequest: StateFlow<RevealRequest?> = _revealRequest
+
+    fun refreshLocalizedEntries() {
+        _localeTick.update { it + 1 }
+    }
+
+    /** Last CTA request id applied; guards against re-applying on screen recreation (rotation). */
+    private var lastAppliedOpenRequestId: Int? = null
+
+    /**
+     * Studio CTA entry point: preselect the kind directly (no scroll-to-section
+     * arithmetic). A repeat of the same [requestId] (activity recreation with
+     * saveable state restored) is a no-op so manual kind/segment choices survive
+     * rotation; a genuine new CTA arrives with a bumped id from EdgeMindNav.
+     */
+    fun onOpenRequest(section: ModelsSection, requestId: Int) {
+        if (requestId == lastAppliedOpenRequestId) return
+        lastAppliedOpenRequestId = requestId
+        selectKind(section)
+        if (entries.value.isEmpty()) {
+            _pendingOpenKind.value = section
+        } else {
+            _segment.value = segmentForKind(entries.value, section)
+        }
+    }
+
+    fun selectKind(section: ModelsSection) {
+        _kind.value = section
+        // Family/task chips belong to the previous kind; other filters carry over.
+        _filter.update { it.copy(categories = emptySet()) }
+    }
+
+    fun selectSegment(segment: ModelsSegment) {
+        _segment.value = segment
+    }
+
+    fun setQuery(query: String) {
+        _filter.update { it.copy(query = query) }
+    }
+
+    fun toggleCategory(category: String) {
+        _filter.update { state ->
+            state.copy(categories = state.categories.toggle(category))
+        }
+    }
+
+    fun toggleStatus(status: CatalogEntryStatus) {
+        _filter.update { state ->
+            state.copy(statuses = state.statuses.toggle(status))
+        }
+    }
+
+    fun toggleCapability(capability: EntryCapability) {
+        _filter.update { state ->
+            state.copy(capabilities = state.capabilities.toggle(capability))
+        }
+    }
+
+    fun setSizeBucket(bucket: ModelsSizeBucket) {
+        _filter.update { it.copy(sizeBucket = bucket) }
+    }
+
+    fun setSort(sort: ModelsSort) {
+        _filter.update { it.copy(sort = sort) }
+    }
+
+    /** Resets query/chips/size (sort is kept); used by the empty-results state. */
+    fun clearFilters() {
+        _filter.update { ModelsFilterState(sort = it.sort) }
+    }
+
+    /** Lands the list on [entryKey]: its kind/home segment, filters cleared (sort reset to Recommended). */
+    fun revealEntry(entryKey: String) {
+        val entry = entries.value.firstOrNull { it.key == entryKey } ?: return
+        _kind.value = entry.kind
+        _segment.value = entry.homeSegment
+        _filter.value = ModelsFilterState()
+        _revealRequest.update { current ->
+            RevealRequest(entryKey, (current?.nonce ?: 0) + 1)
+        }
+    }
+
+    fun entryDownload(entry: CatalogEntryUi) {
+        entry.catalogLlm?.let { download(it) }
+        entry.catalogAudio?.let { downloadAudio(it) }
+        entry.catalogSd?.let { downloadSd(it) }
+    }
+
+    fun entryCancel(entry: CatalogEntryUi, projector: Boolean) {
+        if (projector) {
+            entry.catalogLlm?.let { cancelProjector(it) }
+        } else {
+            entry.catalogId?.let { cancelDownload(it) }
+        }
+    }
+
+    fun entryDownloadProjector(entry: CatalogEntryUi) {
+        entry.catalogLlm?.let { downloadProjector(it) }
+    }
+
+    fun entryToggleLoad(entry: CatalogEntryUi) {
+        when (entry.kind) {
+            ModelsSection.TEXT -> entry.localLlm?.let { local ->
+                if (entry.isLoaded) unloadModel() else loadModel(local)
+            }
+            ModelsSection.SPEECH -> entry.localAudio?.let { local ->
+                if (entry.isLoaded) unloadAudioModel(local) else loadAudioModel(local)
+            }
+            ModelsSection.IMAGE -> entry.localSd?.let { local ->
+                if (entry.isLoaded) unloadSdModel(local) else loadSdModel(local)
+            }
+        }
+    }
+
+    fun entryDelete(entry: CatalogEntryUi) {
+        entry.localLlm?.let { deleteModel(it) }
+            ?: entry.localAudio?.let { deleteAudioModel(it) }
+            ?: entry.localSd?.let { deleteSdModel(it) }
+    }
+
     init {
         container.modelRepository.refreshLocalModels()
         container.modelRepository.refreshAudioModels()
@@ -64,18 +292,10 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun cancelDownload(modelId: String) = container.modelRepository.cancelDownload(modelId)
 
-    fun isDownloaded(model: CatalogModel): Boolean = container.modelRepository.isDownloaded(model)
-
     fun downloadProjector(model: CatalogModel) = container.modelRepository.downloadProjector(model)
 
     fun cancelProjector(model: CatalogModel) =
         container.modelRepository.cancelDownload(container.modelRepository.projectorKey(model.id))
-
-    fun isProjectorDownloaded(model: CatalogModel): Boolean =
-        container.modelRepository.isProjectorDownloaded(model)
-
-    fun projectorKey(catalogId: String): String =
-        container.modelRepository.projectorKey(catalogId)
 
     fun loadModel(model: LocalModel) {
         viewModelScope.launch {
@@ -133,11 +353,6 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
     fun downloadAudio(catalog: AudioCatalogModel) =
         container.modelRepository.downloadAudioPackage(catalog)
 
-    fun cancelAudioDownload(catalogId: String) = container.modelRepository.cancelDownload(catalogId)
-
-    fun isAudioDownloaded(catalog: AudioCatalogModel): Boolean =
-        container.modelRepository.isAudioDownloaded(catalog)
-
     fun loadAudioModel(model: LocalAudioModel) {
         viewModelScope.launch {
             try {
@@ -178,11 +393,6 @@ class ModelsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun downloadSd(catalog: SdCatalogModel) =
         container.modelRepository.downloadSdPackage(catalog)
-
-    fun cancelSdDownload(catalogId: String) = container.modelRepository.cancelDownload(catalogId)
-
-    fun isSdDownloaded(catalog: SdCatalogModel): Boolean =
-        container.modelRepository.isSdDownloaded(catalog)
 
     fun loadSdModel(model: LocalSdModel) {
         viewModelScope.launch {

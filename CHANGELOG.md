@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Searchable, filterable Models catalog** — the Models screen is rebuilt
+  around Text/Speech/Image kinds with On device vs. Discover segments,
+  pinned search, family/status/capability/size filter chips, sorting and a
+  result count. Cards are comparable at a glance (size, quant, capability
+  and status chips) with full details — description, package files,
+  license/source, SD defaults, and an explained optional vision projector
+  with combined size — one tap away; multiple quants of one model group
+  into a single card. Downloads stay visible in a pinned summary while
+  running or failed, Import is a persistent top-bar action, and studio
+  model buttons land directly on the matching kind instead of scrolling a
+  long list. Downloaded models, chats and settings are untouched.
 - **In-app language override** — Settings gains a Language section
   (System / English / 简体中文） on top of #3's system-locale bilingual UI.
   The choice uses AndroidX per-app locales (API 26+, persisted by the
