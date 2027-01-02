@@ -45,8 +45,8 @@ airplane mode. Your chats, attachments, and models never leave your phone.
 </p>
 
 <p align="center">
-  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="Screen recording with airplane mode on (airplane icon top-right): Llama 3.2 1B loaded in Text Studio, a question is sent, and the reply streams in entirely on-device, finishing at 19.1 tokens per second" width="300"></a><br>
-  <em>Airplane mode on (✈️ top-right) — Llama 3.2 1B answers live, entirely on-device. <a href="docs/assets/img/demo.mp4">MP4</a></em>
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="Screen recording made in airplane mode: Llama 3.2 1B loaded in Text Studio, a question is sent, and the reply streams in entirely on-device, finishing at 19.1 tokens per second" width="300"></a><br>
+  <em>Recorded in airplane mode — Llama 3.2 1B answers live, entirely on-device. <a href="docs/assets/img/demo.mp4">MP4</a></em>
 </p>
 
 > [!IMPORTANT]

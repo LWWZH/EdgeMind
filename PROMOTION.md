@@ -47,12 +47,13 @@ Post in the maker's local daytime and stay online to reply for hours.
 
 **Done 2027-01-02:** `docs/readme/demo.gif` (1.4 MB, embedded in both
 READMEs) and `docs/assets/img/demo.mp4` (14 s) — recorded on a real
-device with Llama 3.2 1B loaded and **airplane mode on** (✈ visible in
-the status bar throughout): prompt → live streaming → completed reply
-at 19.1 tok/s. Chat segment only; add Audio/Visual segments when those
-models are on the demo phone. Still to do for the full shot list above:
-the QS toggle itself (skipped here to avoid exposing the phone's Wi-Fi
-SSID/carrier on camera — the ✈ icon carries the proof instead).
+device with Llama 3.2 1B loaded and **airplane mode on** (the OS status
+bar is cropped out of the shipped cut, matching the other studio
+captures): prompt → live streaming → completed reply at 19.1 tok/s.
+Chat segment only; add Audio/Visual segments when those models are on
+the demo phone. Still to do for the full shot list above: the QS toggle
+itself (skipped here to avoid exposing the phone's Wi-Fi SSID/carrier
+on camera).
 
 A 20–30s screen recording converts better than any screenshot. Shot list:
 
@@ -73,14 +74,15 @@ adb shell settings put global airplane_mode_on 1   # or QS tile; restore after
 adb shell screenrecord --time-limit 30 --bit-rate 10000000 /sdcard/demo_raw.mp4
 # ... new chat → tap a suggestion → let the reply finish ...
 ffmpeg -ss 1.8 -i demo_raw.mp4 -t 14 -map 0:v:0 \
-  -vf "scale=720:-2,fps=24,format=yuv420p" -c:v libx264 -crf 26 -preset medium \
+  -vf "crop=1272:2659:0:141,scale=720:-2,fps=24,format=yuv420p" -c:v libx264 -crf 26 -preset medium \
   -movflags +faststart docs/assets/img/demo.mp4
 ffmpeg -i docs/assets/img/demo.mp4 -vf "fps=12,scale=420:-2:flags=lanczos,palettegen=stats_mode=diff" palette.png
 ffmpeg -i docs/assets/img/demo.mp4 -i palette.png \
   -lavfi "fps=12,scale=420:-2:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" \
   -loop 0 docs/readme/demo.gif
-# studio still: full-frame resize (never crop — it severs the tab bar)
-python -c "from PIL import Image; Image.open('shot.png').convert('RGB').resize((720,1506), Image.LANCZOS).save('docs/assets/img/text-studio.webp','WEBP',quality=82)"
+# studio still: crop the OS status bar first (top 141px at 1272-wide source,
+# so captures match the other studios), then resize the full remaining frame
+python -c "from PIL import Image; im=Image.open('shot.png').convert('RGB'); im.crop((0,141,im.width,im.height)).resize((720,1506), Image.LANCZOS).save('docs/assets/img/text-studio.webp','WEBP',quality=82)"
 python docs/readme/make-social-cards.py   # og-image.png + social-preview.png
 ```
 
@@ -113,7 +115,7 @@ Existing stills to reuse: `docs/readme/app-ui.svg` (all three studios),
 
 ### Chinese communities (bilingual is a genuine edge — don't duplicate the EN copy)
 
-- **少数派 / V2EX / 酷安 / LINUX DO** — 标题：`EdgeMind：完全在本机运行的 Android AI 工作站——飞行模式下聊天、转写、朗读、生成图像` — 正文三点：① 下载一次模型后全程离线、无账号、无云服务（录屏全程开启飞行模式，状态栏 ✈ 图标可见）；② 文枢台聊天（含多模态附件）、声创台转写/朗读、视界台图像生成，MIT 开源；③ 实话边界：仅 arm64 Android、CPU 推理较慢、图像生成每张数分钟，Agent/音乐/视频为占位。附官网与下载链接、真实截图。少数派偏长文评测角度，V2EX 在「分享创造」节点发短帖，酷安重截图与真机说明。
+- **少数派 / V2EX / 酷安 / LINUX DO** — 标题：`EdgeMind：完全在本机运行的 Android AI 工作站——飞行模式下聊天、转写、朗读、生成图像` — 正文三点：① 下载一次模型后全程离线、无账号、无云服务（录屏时飞行模式已开启，状态栏在成片中已裁剪）；② 文枢台聊天（含多模态附件）、声创台转写/朗读、视界台图像生成，MIT 开源；③ 实话边界：仅 arm64 Android、CPU 推理较慢、图像生成每张数分钟，Agent/音乐/视频为占位。附官网与下载链接、真实截图。少数派偏长文评测角度，V2EX 在「分享创造」节点发短帖，酷安重截图与真机说明。
 
 ### X / LinkedIn (single thread, reuse demo)
 

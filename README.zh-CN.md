@@ -45,8 +45,8 @@
 </p>
 
 <p align="center">
-  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="录屏（飞行模式已开启，右上角飞机图标）：文枢台已加载 Llama 3.2 1B，发送问题后回复完全在本机流式生成，最后显示 19.1 tokens/秒" width="300"></a><br>
-  <em>飞行模式已开启（右上角 ✈️）——Llama 3.2 1B 实时回复，完全在本机完成。<a href="docs/assets/img/demo.mp4">MP4</a></em>
+  <a href="https://lwwzh.github.io/EdgeMind/"><img src="docs/readme/demo.gif" alt="录屏时飞行模式已开启：文枢台已加载 Llama 3.2 1B，发送问题后回复完全在本机流式生成，最后显示 19.1 tokens/秒" width="300"></a><br>
+  <em>飞行模式下录制——Llama 3.2 1B 实时回复，完全在本机完成。<a href="docs/assets/img/demo.mp4">MP4</a></em>
 </p>
 
 > [!IMPORTANT]
