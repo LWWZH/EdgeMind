@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="EdgeMind" src="docs/readme/brand-light.png#gh-light-mode-only" width="360">
+  <img alt="EdgeMind" src="docs/readme/brand-light.png?v=2#gh-light-mode-only" width="360">
   <img alt="EdgeMind" src="docs/readme/brand-dark.png#gh-dark-mode-only" width="360">
 </div>
 
