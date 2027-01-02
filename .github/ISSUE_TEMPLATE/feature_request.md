@@ -7,12 +7,12 @@ labels: enhancement
 
 ## Problem / motivation
 
-<!-- What can't you do today? -->
+<!-- As a user, what can't you do today? What are you trying to accomplish? -->
 
 ## Proposed solution
 
-<!-- What you'd like EdgeMind to do. Note any model/runtime constraints
-     (text-only GGUF, CPU-only, arm64) that affect feasibility. -->
+<!-- What you'd like EdgeMind to do. Note any constraints that affect feasibility:
+     on-device CPU inference only, arm64 devices, model size/RAM limits. -->
 
 ## Alternatives considered
 

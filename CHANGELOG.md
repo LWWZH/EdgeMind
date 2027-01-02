@@ -25,22 +25,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in-Chat Transcribe/read-aloud shortcuts. Switching studios never loads
   or unloads an engine by itself, and in-flight chat/image/speech work
   continues in the background.
-- **On-device image generation (stable-diffusion.cpp)** — a third native
-  engine (`libedgemind_sd`, pinned upstream submodule, ggml symbols hidden)
-  behind **Visual Studio → Image**: text-to-image with prompt/negative prompt,
+- **On-device image generation** — a third native engine
+  (stable-diffusion.cpp) behind **Visual Studio → Image**: text-to-image
+  with prompt/negative prompt,
   size presets, bounded steps/CFG/sampler/seed controls, live progress and
-  cancel. SD v1.5 downloads as a catalog package from the Models tab
+  cancel. SD v1.5 downloads as a catalog package from Models
   (CreativeML Open RAIL-M); results save into chat as assistant image
   messages or share as PNGs. Only one heavy engine (chat, speech or images)
   stays resident at a time.
-- **On-device speech (audio.cpp)** — a second native engine (`libedgemind_audio`)
-  alongside llama.cpp, with ggml symbols hidden so the two engines coexist in
-  one process. Attach an audio recording and tap Transcribe to get a verbatim
+- **On-device speech** — a second native engine (audio.cpp) alongside the
+  chat engine. Attach an audio recording and tap Transcribe to get a verbatim
   transcript inserted into the chat (works with text-only LLMs), and tap the
   speaker on any assistant reply to hear it read aloud — or use the
   standalone Audio Studio → Speech mode. Speech models
   (Moonshine/Parakeet ASR, PocketTTS TTS) download as multi-file packages from
-  the Models tab with license metadata; only one heavy engine stays resident
+  from Models with license metadata; only one heavy engine stays resident
   at a time to bound memory use.
 
 ## [0.1.0] - 2027-01-01

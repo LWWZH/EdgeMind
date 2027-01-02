@@ -31,8 +31,9 @@ on-device verification.
   upgrading means deliberately moving the gitlink and retesting on device.
 - Keep the windowing single-source: only the root scaffold in
   `EdgeMindNav` applies window insets (see `AGENTS.md`).
-- New native engines (audio.cpp, stable-diffusion.cpp) must ship as
-  separate `.so`s with ggml symbols hidden.
+- New native engines must ship as separate `.so`s with ggml symbols
+  hidden, like the existing llama.cpp / audio.cpp / stable-diffusion.cpp
+  engines.
 - Don't commit secrets: `keystore.properties`, `*.jks`, `*.keystore`,
   and `local.properties` are gitignored — keep it that way.
 - Prefer small, focused PRs. Note submodule pin or signing changes
