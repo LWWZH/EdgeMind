@@ -290,7 +290,8 @@ fun SettingsScreen(
 
             item(key = "about") {
                 SectionCard(title = stringResource(R.string.settings_about_title)) {
-                    // Brand lockup (logo + name): reversed on dark, standard on light.
+                    // Brand lockup (logo + name, tight transparent crop): reversed on dark, standard on
+                    // light. Fit (never Crop) so wide screens/landscape shrink it instead of cropping it.
                     val darkTheme = when (settings.themeMode) {
                         ThemeMode.DARK -> true
                         ThemeMode.LIGHT -> false
@@ -301,7 +302,7 @@ fun SettingsScreen(
                             if (darkTheme) R.drawable.brand_reversed else R.drawable.brand_standard
                         ),
                         contentDescription = stringResource(R.string.settings_edgemind_brand_cd),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(190.dp)
