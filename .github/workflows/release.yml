@@ -40,8 +40,8 @@ jobs:
         uses: ./.github/actions/setup-android-sdk
 
       # Optional signing: configure these repository secrets to sign the
-      # release APK (see README "Release signing"). Without them the APK
-      # is built unsigned and still attached to the release.
+      # release APK (see README "For developers" → Signing). Without them
+      # the APK is built unsigned and still attached to the release.
       - name: Configure signing (if secrets are set)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

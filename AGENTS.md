@@ -122,7 +122,9 @@ navigation-compose**).
   derive alpha from luminance (mark opaque, background transparent) or
   adaptive/monochrome icons become solid squares. Icons in `mipmap-*` and
   downscaled copies in `drawable-nodpi/` are generated from these; regenerate
-  all densities together.
+  all densities together. The README header crops (`docs/readme/brand-*.png`,
+  tight crops of the Primary/Secondary Brands) regenerate from `branding/`
+  the same way.
 
 ## Releases
 
