@@ -29,8 +29,8 @@ android {
         // llama.cpp is built for 64-bit ARM only in v1 (see app/src/main/cpp/CMakeLists.txt).
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

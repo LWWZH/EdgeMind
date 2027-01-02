@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
+Second release: the three-studio workstation — on-device speech and image
+generation alongside LLM chat, a searchable Models catalog, and an in-app
+language setting (English / 简体中文）.
+
 ### Added
 
 - **Searchable, filterable Models catalog** — the Models screen is rebuilt
@@ -50,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   speaker on any assistant reply to hear it read aloud — or use the
   standalone Audio Studio → Speech mode. Speech models
   (Moonshine/Parakeet ASR, PocketTTS TTS) download as multi-file packages from
-  from Models with license metadata; only one heavy engine stays resident
+  Models with license metadata; only one heavy engine stays resident
   at a time to bound memory use.
 
 ## [0.1.0] - 2027-01-01
@@ -80,5 +86,6 @@ Android 8.0/API 26+), powered by a pinned llama.cpp submodule.
   tokens, context size, inference threads, and theme (system/light/dark
   plus dynamic color).
 
-[Unreleased]: https://github.com/LWWZH/EdgeMind/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/LWWZH/EdgeMind/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LWWZH/EdgeMind/releases/tag/v0.2.0
 [0.1.0]: https://github.com/LWWZH/EdgeMind/releases/tag/v0.1.0

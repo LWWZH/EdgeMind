@@ -51,9 +51,10 @@ transcribing recordings, reading replies aloud, generating images — works in
 airplane mode. Your chats, attachments, and models never leave your phone.
 
 > [!IMPORTANT]
-> **v0.1.0 today:** Text Studio chat, including multimodal input. Audio
-> Studio, Visual Studio, and the in-app language setting arrive in the next
-> release — see [Get started](#get-started) for exactly what you get now.
+> **v0.2.0 today:** Text Studio chat (including multimodal input), Audio
+> Studio speech, Visual Studio image generation, and the in-app language
+> setting. Agent Work, Music, and Video are placeholders for now — see
+> [Get started](#get-started) for exactly what you get.
 
 | **100% on-device** | **No account, no server** | **Airplane-mode ready** | **English / 简体中文** |
 |---|---|---|---|
@@ -77,7 +78,7 @@ at a time, so memory stays sane on mid-range phones.
 | Streaming Markdown replies with tok/s speed; stop, regenerate, copy, history | Transcribe a recording on-device; copy it or send it into chat | Text-to-image: prompt + negative prompt, size presets, steps/CFG/sampler/seed |
 | Attach up to 5 files (25 MB each): text/code read into the prompt; photos, sampled video frames & audio go to multimodal models that support them | Type text, tap *Speak*, hear it read aloud | Live progress & cancel; save to chat as an image, or share as PNG |
 | Speaker on any reply reads it aloud · *Transcribe* on audio gets a chat-ready transcript | Shares its engine with the in-chat shortcuts | CPU-bound: minutes per image, charger handy |
-| **In v0.1.0** *(Agent Work coming soon)* | **Next release** *(Music coming soon)* | **Next release** *(Video coming soon)* |
+| **In v0.2.0** *(Agent Work coming soon)* | **In v0.2.0** *(Music coming soon)* | **In v0.2.0** *(Video coming soon)* |
 
 <a id="get-edgemind"></a>
 <a id="quick-start"></a>
@@ -150,7 +151,7 @@ Gear icon, top of any studio. Defaults are sensible — tune when:
 | Reply length | Max tokens per reply (default 1024; ~1 token ≈ ¾ word) |
 | Context size | How much conversation fits in mind (default 4096; larger = more RAM) |
 | Threads | CPU cores per reply — more = faster, hotter, thirstier; *Auto* is a good default |
-| Language & theme | System / English / 简体中文 *(language setting: next release)*; system, light, or dark + dynamic colour |
+| Language & theme | System / English / 简体中文； system, light, or dark + dynamic colour |
 
 Context-size and thread changes apply the next time you load a model.
 

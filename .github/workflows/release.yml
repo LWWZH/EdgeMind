@@ -3,10 +3,10 @@ name: Release
 # Cutting a release: bump versionCode/versionName in app/build.gradle.kts,
 # add a matching `## [x.y.z]` section to CHANGELOG.md (used as the release
 # notes; the workflow fails fast if it is missing), commit, then tag and push, e.g.:
-#   git tag v0.1.0 && git push origin v0.1.0
+#   git tag v0.2.0 && git push origin v0.2.0
 # This workflow tests/lints, builds the release APK, and publishes a
 # GitHub Release with the APK + SHA256 checksums attached.
-# Tags containing "-" (e.g. v0.1.0-rc1) are published as prereleases.
+# Tags containing "-" (e.g. v0.2.0-rc1) are published as prereleases.
 on:
   push:
     tags:

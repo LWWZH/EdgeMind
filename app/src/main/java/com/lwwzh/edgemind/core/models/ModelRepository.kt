@@ -337,7 +337,7 @@ class ModelRepository(context: Context) {
         val part = File(target.parentFile, target.name + ".part")
         val resumeFrom = if (part.isFile) part.length() else 0L
 
-        val requestBuilder = Request.Builder().url(url).header("User-Agent", "EdgeMind/0.1.0")
+        val requestBuilder = Request.Builder().url(url).header("User-Agent", "EdgeMind/0.2.0")
         if (resumeFrom > 0) {
             requestBuilder.header("Range", "bytes=$resumeFrom-")
         }
