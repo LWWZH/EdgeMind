@@ -28,19 +28,6 @@
   <a href="README.md">English</a> | <strong>简体中文</strong>
 </p>
 
-<!--
-  截图将在 v0.2.0 发布后加入。将真实设备截图放入
-  docs/screenshots/（chat.png、audio.png、visual.png、models.png），然后
-  取消注释：
-
-  <p align="center">
-    <img src="docs/screenshots/chat.png" alt="EdgeMind 聊天" width="240">
-    <img src="docs/screenshots/audio.png" alt="EdgeMind 声创台" width="240">
-    <img src="docs/screenshots/visual.png" alt="EdgeMind 视界台" width="240">
-    <img src="docs/screenshots/models.png" alt="EdgeMind 模型目录" width="240">
-  </p>
--->
-
 <p align="center">
   <img src="docs/readme/studios.zh-CN.svg" alt="三个工作室——文枢台、声创台和视界台——完全在本机运行；下载一次模型，即可在飞行模式下使用" width="900">
 </p>
@@ -49,6 +36,10 @@
 下载一次模型之后，聊天、读取文件、转写录音、
 朗读回复和生成图像等一切功能都可以在飞行模式下运行。你的聊天、
 附件和模型都不会离开你的手机。
+
+<p align="center">
+  <img src="docs/readme/app-ui.zh-CN.svg" alt="在手机上复刻的 EdgeMind 三个工作室真实界面：文枢台聊天（未加载模型）、声创台语音（转写与朗读卡片）和视界台图像生成（提示词与尺寸预设）" width="1000">
+</p>
 
 > [!IMPORTANT]
 > **今日的 v0.2.0 版本：** 文枢台聊天（包括多模态输入）、声创台语音、

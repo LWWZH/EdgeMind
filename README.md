@@ -28,19 +28,6 @@
   <strong>English</strong> | <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-<!--
-  Screenshots land after the v0.2.0 release. Drop real device captures in
-  docs/screenshots/ (chat.png, audio.png, visual.png, models.png), then
-  uncomment:
-
-  <p align="center">
-    <img src="docs/screenshots/chat.png" alt="EdgeMind chat" width="240">
-    <img src="docs/screenshots/audio.png" alt="EdgeMind audio studio" width="240">
-    <img src="docs/screenshots/visual.png" alt="EdgeMind visual studio" width="240">
-    <img src="docs/screenshots/models.png" alt="EdgeMind model catalog" width="240">
-  </p>
--->
-
 <p align="center">
   <img src="docs/readme/studios.svg" alt="Three studios — Text, Audio, and Visual — running entirely on-device; download a model once, then work in airplane mode" width="900">
 </p>
@@ -49,6 +36,10 @@
 device.** Download a model once, then everything — chatting, reading files,
 transcribing recordings, reading replies aloud, generating images — works in
 airplane mode. Your chats, attachments, and models never leave your phone.
+
+<p align="center">
+  <img src="docs/readme/app-ui.svg" alt="EdgeMind's three studios on a phone, recreated from real device captures: Text Studio chat with no model loaded, Audio Studio speech with transcription and read-aloud cards, and Visual Studio image generation with prompts and size presets" width="1000">
+</p>
 
 > [!IMPORTANT]
 > **v0.2.0 today:** Text Studio chat (including multimodal input), Audio

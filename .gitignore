@@ -14,6 +14,11 @@ app/release/
 /.agents/
 .DS_Store
 
+# Local device captures the docs/readme/app-ui*.svg recreations were derived from
+/Text_Studio.jpg
+/Audio_Studio.jpg
+/Visual_Studio.jpg
+
 # Signing secrets (never commit) - see README "Release signing"
 keystore.properties
 *.jks
